@@ -1,0 +1,2920 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="将棋の駒で防衛ラインを守るタワーディフェンス「将棋ディフェンス」。チュートリアルからエンドレスまで、ブラウザでそのまま遊べます。" />
+    <link rel="icon" href="data:," />
+    <title>将棋ディフェンス</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #dde5ec;
+        --surface: #f2f5f8;
+        --text: #1d2733;
+        --dim: #5d6b7a;
+        --border: #b9c6d2;
+        --accent: #a97e2f;
+        --on-accent: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #12161f;
+          --surface: #1c2230;
+          --text: #eef1f6;
+          --dim: #9aa7ba;
+          --border: #2c3548;
+          --accent: #c9a24b;
+          --on-accent: #1a1405;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", system-ui, sans-serif;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button {
+        font: inherit; color: inherit; background: none; border: 0; padding: 0;
+        cursor: pointer; min-height: 2rem;
+      }
+      button:disabled { cursor: default; }
+      .sr-only {
+        position: absolute; width: 1px; height: 1px; overflow: hidden;
+        clip: rect(0 0 0 0); white-space: nowrap;
+      }
+      .screen {
+        max-width: 42rem; margin: 0 auto;
+        height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        display: flex; flex-direction: column;
+        background: var(--bg); color: var(--text);
+      }
+      .screen[hidden] { display: none; }
+
+      /* ---------- shared bits ---------- */
+      .pill {
+        display: inline-flex; align-items: center; gap: 4px;
+        border-radius: 999px; padding: 2px 10px;
+        font-size: 11px; font-weight: 700; white-space: nowrap;
+        background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.12);
+      }
+      button.pill { min-height: 2rem; }
+      .pill:disabled { opacity: .4; }
+      .pill-green { background: #188c5a; color: #fff; font-size: 14px; font-weight: 900; letter-spacing: .04em; }
+      .pill-turn { color: #fff; font-weight: 900; background: #2a7ab8; }
+      .pill-turn.enemy { background: #d63026; animation: pulse-soft 1s ease-in-out infinite; }
+      .pill-chain { color: #fff; font-weight: 900; font-size: 14px; background: #e8590c; animation: pulse-soft 1s ease-in-out infinite; }
+      @keyframes pulse-soft { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
+      .ml-auto { margin-left: auto; }
+
+      /* ---------- home ---------- */
+      .home-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+      .home-inner { max-width: 28rem; margin: 0 auto; padding: 12px 12px 16px; display: flex; flex-direction: column; }
+      .home-head { display: flex; align-items: center; gap: 8px; }
+      .home-head h1 { font-size: 20px; font-weight: 900; margin: 0; }
+      .home-sub { margin: 4px 0 0; font-size: 14px; font-weight: 700; color: var(--dim); }
+      .tutorial-card {
+        margin-top: 16px; width: 100%; text-align: left; color: #fff;
+        background: #188c5a; border-radius: 24px; padding: 20px;
+        box-shadow: 0 10px 24px rgba(0,0,0,.22), 0 0 0 4px #ffd94d;
+      }
+      .tutorial-card .t-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .tutorial-card .t-name { font-size: 26px; font-weight: 900; letter-spacing: .04em; white-space: nowrap; }
+      .badge { border-radius: 999px; padding: 2px 10px; font-size: 14px; font-weight: 900; white-space: nowrap; }
+      .badge-white { background: #fff; color: #188c5a; }
+      .badge-yellow { background: #ffd94d; color: #5a4300; }
+      .tutorial-card .t-desc { display: block; margin-top: 4px; font-size: 16px; font-weight: 700; color: rgba(255,255,255,.92); }
+      .tutorial-card .t-cta { display: block; margin-top: 8px; font-size: 14px; font-weight: 900; color: #ffe98a; }
+      .stage-list { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+      .stage-card {
+        display: flex; align-items: center; gap: 12px; width: 100%;
+        text-align: left; border-radius: 24px; padding: 16px 20px;
+        background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.12), inset 0 0 0 2px var(--border);
+      }
+      .stage-card.locked { opacity: .55; box-shadow: 0 1px 3px rgba(0,0,0,.12), inset 0 0 0 1px var(--border); }
+      .stage-main { flex: 1; min-width: 0; }
+      .stage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .stage-name { font-size: 24px; font-weight: 900; }
+      .tag { border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 900; white-space: nowrap; }
+      .tag-accent { background: var(--accent); color: var(--on-accent); }
+      .tag-purple { background: #7c4dbd; color: #fff; }
+      .tag-green { background: #188c5a; color: #fff; }
+      .tag-blue { background: #2563eb; color: #fff; }
+      .stage-desc { display: block; margin-top: 2px; font-size: 14px; font-weight: 700; color: var(--dim); }
+      .stage-arrow { font-size: 24px; font-weight: 900; color: #188c5a; }
+      .stage-lock { color: var(--dim); display: flex; }
+      .home-note { margin-top: 14px; text-align: center; font-size: 12px; font-weight: 700; color: var(--dim); }
+      .save-failed { margin-top: 12px; text-align: center; font-size: 12px; color: #e04a3a; font-weight: 700; }
+
+      /* ---------- game header / status ---------- */
+      .game-head {
+        height: 44px; flex-shrink: 0; display: flex; align-items: center;
+        gap: 4px; padding: 8px 8px 0; overflow-x: auto; scrollbar-width: none;
+      }
+      .game-head::-webkit-scrollbar { display: none; }
+      .status-band {
+        margin: 0 6px; height: 8.25rem; flex-shrink: 0;
+        display: flex; align-items: stretch; overflow: hidden;
+        border-radius: 16px; background: #2a3542; color: #fff;
+        box-shadow: 0 1px 3px rgba(0,0,0,.18);
+      }
+      @media (min-width: 640px) { .status-band { height: 7.25rem; } }
+      .status-cell { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 8px; }
+      .status-cell.wide { flex: 1.35; padding: 0 12px; }
+      .status-label { font-size: 12px; font-weight: 900; letter-spacing: .3em; color: rgba(255,255,255,.55); }
+      .status-label .remain { letter-spacing: normal; color: rgba(255,255,255,.4); margin-left: 8px; }
+      .status-big { font-size: 3.4rem; font-weight: 900; line-height: 1; }
+      .status-big .frac { font-size: 1.7rem; color: rgba(255,255,255,.45); }
+      .status-wave-num { color: #ffd94d; }
+      .status-divider { width: 1px; margin: 16px 0; background: rgba(255,255,255,.15); flex-shrink: 0; }
+      .progress-track { display: block; margin-top: 8px; height: 10px; width: 100%; max-width: 14rem; overflow: hidden; border-radius: 999px; background: rgba(255,255,255,.15); }
+      .progress-fill { display: block; height: 100%; border-radius: 999px; background: #2fbf71; transition: width .5s ease; }
+      .gameover-cell { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 12px; text-align: center; }
+      .gameover-title { margin: 0; font-size: 3rem; font-weight: 900; line-height: 1; letter-spacing: .04em; color: #ff6b5e; }
+      .gameover-sub { margin: 8px 0 0; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.7); }
+
+      /* ---------- board ---------- */
+      .board-fill { flex: 1; min-height: 0; padding: 0 4px; }
+      .board-center { height: 100%; display: flex; align-items: center; justify-content: center; container-type: size; }
+      .board-unit {
+        position: relative; flex-shrink: 0; overflow: hidden; border-radius: 8px;
+        box-shadow: 0 10px 30px rgba(0,0,0,.35), 0 0 0 2px #4a3a20;
+        width: min(100cqw, calc(100cqh / 1.3));
+        container-type: inline-size; background: #3c4654;
+      }
+      .band { position: relative; display: block; width: 100%; aspect-ratio: 500 / 75; min-height: 0; padding: 0; overflow: hidden; }
+      .band svg.band-bg { width: 100%; height: 100%; display: block; }
+      .band-label {
+        position: absolute; border-radius: 999px; padding: 2px 6px;
+        font-weight: 900; color: #fff; pointer-events: none; font-size: 3.4cqw;
+        box-shadow: 0 1px 2px rgba(0,0,0,.25); white-space: nowrap;
+      }
+      .spawn-piece {
+        position: absolute; top: 0; height: 100%; width: 20%;
+        display: flex; align-items: center; justify-content: center; pointer-events: none;
+      }
+      .spawn-piece-inner { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; }
+      .spawn-tag {
+        position: absolute; right: 1%; top: 4%; border-radius: 999px; padding: 0 4px;
+        font-weight: 900; color: #fff; background: #b03024; white-space: nowrap;
+        box-shadow: 0 1px 2px rgba(0,0,0,.25);
+      }
+      .spawn-empty {
+        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        font-weight: 700; color: rgba(255,255,255,.55); font-size: 3.6cqw; pointer-events: none;
+      }
+      .board-square { position: relative; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; background: #3c4654; container-type: inline-size; }
+      .cell { position: absolute; width: 20%; height: 20%; min-height: 0; padding: 0; }
+      .coord { position: absolute; font-weight: 700; font-size: 3.8cqw; pointer-events: none; line-height: 1; }
+      .coord-row { left: 3%; top: 2%; }
+      .coord-col { bottom: 2%; right: 4%; }
+      .boss-column {
+        position: absolute; top: 0; height: 100%; width: 20%; z-index: 5; pointer-events: none;
+        background: repeating-linear-gradient(180deg, rgba(214,48,38,.20) 0 12px, rgba(214,48,38,.08) 12px 24px);
+        box-shadow: inset 0 0 0 2px rgba(214,48,38,.55);
+      }
+      .piece-wrap {
+        position: absolute; width: 20%; height: 20%; z-index: 10;
+        display: flex; align-items: center; justify-content: center; pointer-events: none;
+        transition: left .28s ease, top .28s ease;
+      }
+      /* The piece just moved in a chain cannot move again: show it grey. */
+      .piece-wrap.chain-locked { filter: grayscale(1); opacity: .5; }
+      /* Boss durability badge, shown on the boss piece itself. */
+      .boss-hp {
+        position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+        z-index: 5; border-radius: 999px; padding: 1px 7px;
+        background: #d63026; color: #fff; border: 2px solid #ffd94d;
+        font-size: 3.5cqw; font-weight: 900; line-height: 1.25;
+        white-space: nowrap; pointer-events: none;
+        box-shadow: 0 2px 6px rgba(0,0,0,.4);
+      }
+      .capture-ring.boss-attack { border-color: rgba(232,89,12,.95); }
+      .capture-tag.boss-attack { background: #e8590c; }
+      .overlay-cell {
+        position: absolute; width: 20%; height: 20%;
+        display: flex; align-items: center; justify-content: center; pointer-events: none;
+      }
+      .hint-layer { z-index: 20; }
+      .guide-layer { z-index: 40; }
+      .hint-dot { width: 30%; aspect-ratio: 1; border-radius: 999px; background: rgba(38,90,50,.45); }
+      .capture-ring { width: 88%; aspect-ratio: 1; border-radius: 999px; border: 1.4cqw solid rgba(24,140,90,.95); }
+      .capture-tag {
+        position: absolute; top: -8%; border-radius: 999px; padding: 0 4px;
+        background: #188c5a; color: #fff; font-weight: 900; font-size: 4.2cqw; white-space: nowrap;
+      }
+      .guide-ring {
+        width: 92%; aspect-ratio: 1; border-radius: 999px;
+        border: 1.6cqw solid rgba(255,217,77,.98);
+        box-shadow: 0 0 0 .8cqw rgba(24,140,90,.85);
+      }
+      .guide-tag {
+        position: absolute; top: -10%; border-radius: 999px; padding: 0 6px;
+        background: #188c5a; color: #fff; font-weight: 900; font-size: 4.4cqw; white-space: nowrap;
+        box-shadow: 0 1px 3px rgba(0,0,0,.3);
+      }
+      .danger-mark {
+        position: absolute; z-index: 40; width: 6.5%; aspect-ratio: 1; pointer-events: none;
+        filter: drop-shadow(0 2px 6px rgba(0,0,0,.45));
+      }
+      .arrows { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 30; pointer-events: none; }
+      .defense-highlight { z-index: 40; box-shadow: inset 0 0 0 4px #ffd94d; }
+      .shake-wrap { display: block; height: 100%; width: 100%; }
+
+      /* ---------- hand tray ---------- */
+      .tray {
+        margin: 0 6px 2px; flex-shrink: 0; border-radius: 16px;
+        background: var(--surface); padding: 6px 8px;
+        box-shadow: 0 1px 3px rgba(0,0,0,.12), inset 0 0 0 1px var(--border);
+      }
+      .tray.highlight { box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 0 0 4px #ffd94d; }
+      .tray-head {
+        height: 3.9rem; display: flex; flex-wrap: wrap; align-content: flex-start;
+        align-items: center; gap: 6px; overflow-y: auto; overscroll-behavior: contain;
+      }
+      @media (min-width: 640px) { .tray-head { height: 2.25rem; } }
+      .tray-name { font-size: 14px; font-weight: 900; }
+      .tray-name.dim { color: var(--dim); }
+      .hp-chip { border-radius: 999px; background: var(--bg); padding: 4px 8px; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+      .tray-status {
+        margin-left: auto; border-radius: 999px; padding: 2px 10px;
+        font-size: 13px; font-weight: 900; white-space: nowrap;
+      }
+      .tray-status.green { background: #188c5a; color: #fff; }
+      .tray-status.plain { background: var(--bg); color: var(--dim); font-weight: 700; }
+      .tray-status.chain { background: #e8590c; color: #fff; }
+      .hand-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; padding-top: 6px; }
+      .hand-btn {
+        display: flex; flex-direction: column; align-items: center;
+        border-radius: 12px; padding: 4px; background: var(--bg);
+        box-shadow: inset 0 0 0 1px var(--border);
+        transition: transform .15s ease;
+      }
+      .hand-btn.available { box-shadow: 0 1px 2px rgba(0,0,0,.1), inset 0 0 0 2px rgba(24,140,90,.6); }
+      .hand-btn.selected {
+        transform: translateY(-4px); background: #188c5a; color: #fff;
+        box-shadow: 0 4px 10px rgba(0,0,0,.25), inset 0 0 0 2px #0f6b42;
+      }
+      .hand-btn.guide { box-shadow: 0 0 0 4px #ffd94d; }
+      .hand-btn.empty { opacity: .35; }
+      .hand-tile { display: flex; width: 44px; height: 44px; align-items: center; justify-content: center; }
+      .hand-count { font-size: 13px; font-weight: 900; line-height: 1.25; }
+      .hand-sub { font-size: 10px; font-weight: 700; line-height: 1.25; color: #188c5a; }
+      .hand-btn.selected .hand-sub { color: #fff; }
+
+      /* HP bar: one bar, 4 vertical lines, 5 sections */
+      .hpbar { display: inline-flex; align-items: center; gap: 6px; }
+      .hpbar-label { font-size: 12px; font-weight: 900; }
+      .hpbar.large .hpbar-label { font-size: 16px; color: #fff; }
+      .hpbar-track {
+        position: relative; display: block; overflow: hidden; border-radius: 6px;
+        width: 86px; height: 15px; background: rgba(0,0,0,.35);
+        box-shadow: 0 0 0 2px rgba(0,0,0,.25);
+      }
+      .hpbar.large .hpbar-track { width: 168px; height: 22px; box-shadow: 0 0 0 2px rgba(255,255,255,.7); }
+      .hpbar-fill { position: absolute; top: 0; bottom: 0; left: 0; }
+      .hpbar-heal { position: absolute; top: 0; bottom: 0; transform-origin: left center; }
+      .hpbar-divider {
+        position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px;
+        background: rgba(0,0,0,.45); box-shadow: 1px 0 0 rgba(255,255,255,.28);
+      }
+
+      /* ---------- bottom buttons ---------- */
+      .btn-row {
+        height: 48px; flex-shrink: 0; display: flex; align-items: center;
+        justify-content: center; gap: 6px; padding: 2px 8px 8px;
+      }
+      .btn {
+        border-radius: 999px; background: var(--surface); padding: 6px 12px;
+        font-size: 14px; font-weight: 700; white-space: nowrap;
+        box-shadow: 0 1px 3px rgba(0,0,0,.14); min-height: 2.25rem;
+      }
+      .btn:disabled { opacity: .4; }
+      .btn-accent { background: var(--accent); color: var(--on-accent); }
+      .btn-green { background: #188c5a; color: #fff; font-weight: 900; }
+      .btn-big { flex: 1; font-size: 18px; padding: 4px 16px; }
+      .btn-ring { box-shadow: 0 1px 3px rgba(0,0,0,.14), 0 0 0 4px #ffd94d; }
+      .btn-note { flex: 1; text-align: center; font-size: 14px; font-weight: 700; color: var(--dim); }
+
+      /* ---------- tutorial ---------- */
+      .tut-head {
+        height: 44px; flex-shrink: 0; display: flex; flex-wrap: wrap; align-content: flex-start;
+        align-items: center; gap: 6px; overflow-y: auto; padding: 8px 8px 0;
+      }
+      .tut-dots { display: none; align-items: center; gap: 4px; }
+      @media (min-width: 640px) { .tut-dots { display: flex; } .tut-skip-long { display: inline; } }
+      .tut-skip-long { display: none; }
+      .tut-dot { height: 10px; width: 10px; border-radius: 999px; background: var(--border); transition: all .25s ease; }
+      .tut-dot.done { background: #188c5a; }
+      .tut-dot.now { width: 24px; background: #188c5a; }
+      .tut-instruct-wrap { flex-shrink: 0; padding: 0 8px; }
+      .tut-instruct {
+        height: 6.75rem; overflow-y: auto; overscroll-behavior: contain;
+        border-radius: 16px; padding: 0 16px;
+        background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.14), inset 0 0 0 2px rgba(24,140,90,.5);
+      }
+      @media (min-width: 640px) { .tut-instruct { height: 5.75rem; } }
+      .tut-instruct.success { background: #188c5a; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.14), inset 0 0 0 2px #0f6b42; }
+      .tut-instruct-inner { min-height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 8px 0; }
+      .tut-instruct h2 { margin: 0; font-size: 18px; font-weight: 900; line-height: 1.35; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+      .tut-instruct p { margin: 4px 0 0; font-size: 16px; font-weight: 700; line-height: 1.35; }
+      .tut-hint {
+        height: 24px; margin: 0; overflow-y: auto; overscroll-behavior: contain;
+        padding: 2px 4px 0; text-align: center;
+        font-size: 14px; font-weight: 900; line-height: 1.35; color: #d63026;
+      }
+      .inline-danger { display: inline-block; width: 24px; height: 24px; vertical-align: -4px; margin: 0 2px; }
+      .text-green { color: #188c5a; }
+      .text-red { color: #d63026; }
+
+      /* ---------- overlays / dialog ---------- */
+      .veil {
+        position: fixed; inset: 0; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; padding: 16px; text-align: center;
+      }
+      .veil[hidden] { display: none; }
+      .wave-veil { z-index: 60; background: rgba(0,0,0,.5); transition: opacity .3s ease; }
+      .stage-veil { z-index: 70; background: rgba(0,0,0,.6); }
+      .veil-title {
+        margin: 0; font-weight: 900; letter-spacing: .04em; color: #fff; white-space: nowrap;
+        font-size: clamp(2rem, 11vw, 3.5rem);
+        text-shadow: 0 4px 18px rgba(0,0,0,.65);
+      }
+      .veil-sub { margin: 12px 0 0; font-size: 16px; font-weight: 700; color: rgba(255,255,255,.92); }
+      .veil-sub-dim { margin: 12px 0 0; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.7); }
+      .veil-heal {
+        margin-top: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+        border-radius: 16px; background: rgba(0,0,0,.45); padding: 12px 20px;
+        box-shadow: 0 10px 24px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.25);
+      }
+      .veil-heal-text { font-size: 18px; font-weight: 900; color: #7be495; }
+      .unlock-badge {
+        margin: 16px 0 0; display: flex; align-items: center; gap: 8px;
+        border-radius: 999px; background: #ffd94d; padding: 8px 20px;
+        font-size: 18px; font-weight: 900; color: #5a4300;
+        box-shadow: 0 10px 24px rgba(0,0,0,.3);
+      }
+      .veil-btns { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+      .veil-btn { border-radius: 999px; padding: 12px 24px; font-size: 18px; font-weight: 900; box-shadow: 0 10px 24px rgba(0,0,0,.3); }
+      .veil-btn-green { background: #188c5a; color: #fff; }
+      .veil-btn-white { background: #fff; color: #1d2733; }
+      .save-toast {
+        position: fixed; left: 0; right: 0; bottom: 8px; z-index: 50;
+        text-align: center; font-size: 12px; font-weight: 700; color: #e04a3a; pointer-events: none;
+      }
+      .save-toast[hidden] { display: none; }
+      .save-toast span { border-radius: 999px; background: var(--surface); padding: 4px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+      .dialog-back {
+        position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start;
+        justify-content: center; background: rgba(0,0,0,.6); padding: 12px;
+      }
+      .dialog-back[hidden] { display: none; }
+      .dialog {
+        max-height: 88dvh; width: 100%; max-width: 28rem; overflow-y: auto;
+        border-radius: 16px; background: var(--surface); padding: 20px;
+        box-shadow: 0 20px 50px rgba(0,0,0,.4);
+      }
+      .dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+      .dialog-head h2 { margin: 0; font-size: 18px; font-weight: 900; }
+      .dialog-close { border-radius: 999px; background: var(--bg); padding: 4px 12px; font-weight: 700; }
+      .dialog-tutorial {
+        width: 100%; border-radius: 16px; background: #188c5a; color: #fff;
+        padding: 12px 16px; font-size: 16px; font-weight: 900; margin-top: 16px;
+        box-shadow: 0 1px 3px rgba(0,0,0,.2);
+      }
+      .piece-legend { margin: 0 0 10px; font-size: 13px; line-height: 1.65; color: var(--dim); }
+      .legend-own { color: #188c5a; font-weight: 900; }
+      .legend-enemy { color: #d63026; font-weight: 900; }
+      .chain-note {
+        margin: 0 0 4px; padding: 10px 12px; border-radius: 12px;
+        background: rgba(232,89,12,.14); box-shadow: inset 0 0 0 1px rgba(232,89,12,.45);
+        font-size: 14px; line-height: 1.55;
+      }
+      .piece-row {
+        display: flex; align-items: flex-start; gap: 14px;
+        padding: 16px 0; border-top: 1px solid var(--border);
+      }
+      .mini-board {
+        position: relative; flex-shrink: 0; overflow: hidden; border-radius: 8px;
+        width: min(108px, 32vw); aspect-ratio: 1;
+        box-shadow: 0 2px 8px rgba(0,0,0,.25), inset 0 0 0 2px #4a3a20;
+      }
+      .mini-piece {
+        position: absolute; left: 50%; top: 50%; width: 38px; height: 38px;
+        transform: translate(-50%, -50%); display: flex;
+        align-items: center; justify-content: center; pointer-events: none;
+      }
+      .piece-text { flex: 1; min-width: 0; }
+      .piece-text h3 { margin: 0 0 6px; font-size: 18px; font-weight: 900; }
+      .piece-text p { margin: 0 0 6px; font-size: 14px; line-height: 1.6; }
+      .piece-text p:last-child { margin-bottom: 0; }
+      .tag-own { color: #188c5a; font-weight: 900; }
+      .tag-enemy { color: #d63026; font-weight: 900; }
+
+      /* ---------- animations (from the original) ---------- */
+      @keyframes castle-shake {
+        0%, 100% { transform: translateX(0); }
+        20% { transform: translateX(-4%) rotate(-2deg); }
+        40% { transform: translateX(4%) rotate(2deg); }
+        60% { transform: translateX(-3%); }
+        80% { transform: translateX(3%); }
+      }
+      .castle-shake { animation: castle-shake .45s ease-in-out; }
+      @keyframes banner-pop {
+        0% { transform: scale(.7) translateY(8px); opacity: 0; }
+        55% { transform: scale(1.06) translateY(0); opacity: 1; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      .banner-pop { animation: banner-pop .5s cubic-bezier(.2,1.4,.4,1) both; }
+      @keyframes ring-pulse {
+        0%, 100% { transform: scale(1); opacity: .95; }
+        50% { transform: scale(1.12); opacity: .7; }
+      }
+      .ring-pulse { animation: ring-pulse .9s ease-in-out infinite; }
+      @keyframes tap-badge { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+      .tap-badge { animation: tap-badge 1.1s ease-in-out infinite; }
+      @keyframes spawn-pop {
+        0% { transform: scale(.4); opacity: 0; }
+        60% { transform: scale(1.12); opacity: 1; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      .spawn-pop { animation: spawn-pop .35s ease-out both; }
+      @keyframes wave-clear-veil { from { opacity: 0; } to { opacity: 1; } }
+      .wave-clear-veil { animation: wave-clear-veil .35s ease-out both; }
+      @keyframes wave-clear-text {
+        0% { transform: scale(.55) translateY(14px); opacity: 0; letter-spacing: .02em; }
+        45% { transform: scale(1.12) translateY(0); opacity: 1; }
+        65% { transform: scale(.97); }
+        100% { transform: scale(1); opacity: 1; letter-spacing: .08em; }
+      }
+      .wave-clear-text { animation: wave-clear-text .65s cubic-bezier(.2,1.4,.4,1) both; }
+      @keyframes wave-clear-sub {
+        0% { transform: translateY(10px); opacity: 0; }
+        100% { transform: translateY(0); opacity: 1; }
+      }
+      .wave-clear-sub { animation: wave-clear-sub .5s ease-out .3s both; }
+      @keyframes tutorial-page {
+        0% { transform: translateX(18px); opacity: 0; }
+        100% { transform: translateX(0); opacity: 1; }
+      }
+      .tutorial-page { animation: tutorial-page .35s ease-out both; }
+      @keyframes guide-glow {
+        0% { box-shadow: 0 0 0 0 rgba(24,140,90,0); }
+        35% { box-shadow: 0 0 0 6px rgba(24,140,90,.35); }
+        70% { box-shadow: 0 0 0 3px rgba(24,140,90,.18); }
+        100% { box-shadow: 0 0 0 0 rgba(24,140,90,0); }
+      }
+      .guide-glow { animation: guide-glow 1.6s ease-out .25s both; }
+      @keyframes hp-heal-fill {
+        0% { transform: scaleX(0); filter: brightness(2.2); }
+        55% { transform: scaleX(1); filter: brightness(1.9); }
+        100% { transform: scaleX(1); filter: brightness(1); }
+      }
+      .hp-heal-fill { animation: hp-heal-fill .9s ease-out .35s both; }
+      @keyframes hp-heal-glow {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); }
+        35% { box-shadow: 0 0 14px 4px rgba(74,222,128,.85); }
+        70% { box-shadow: 0 0 8px 2px rgba(74,222,128,.45); }
+      }
+      .hp-heal-glow { animation: hp-heal-glow 1.1s ease-out .3s both; }
+      @keyframes unlock-pop {
+        0% { transform: scale(.6) rotate(-8deg); opacity: 0; }
+        60% { transform: scale(1.15) rotate(3deg); opacity: 1; }
+        100% { transform: scale(1) rotate(0); opacity: 1; }
+      }
+      .unlock-pop { animation: unlock-pop .55s cubic-bezier(.2,1.4,.4,1) both; }
+      @media (prefers-reduced-motion: reduce) {
+        .castle-shake, .banner-pop, .ring-pulse, .tap-badge, .spawn-pop,
+        .wave-clear-veil, .wave-clear-text, .wave-clear-sub,
+        .tutorial-page, .guide-glow, .hp-heal-fill, .hp-heal-glow, .unlock-pop,
+        .pill-turn.enemy, .pill-chain { animation: none; }
+        .piece-wrap { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Home -->
+    <section id="view-home" class="screen" aria-label="ホーム">
+      <div class="home-scroll"><div class="home-inner" id="home-inner"></div></div>
+    </section>
+
+    <!-- Stage game -->
+    <section id="view-game" class="screen" aria-label="ステージ" hidden>
+      <div class="game-head" id="game-head"></div>
+      <div class="status-band" id="status-band"></div>
+      <p class="sr-only" role="status" id="sr-status"></p>
+      <div class="board-fill"><div class="board-center"><div class="board-unit" id="board-game"></div></div></div>
+      <div id="tray-game"></div>
+      <div class="btn-row" id="game-btns"></div>
+    </section>
+
+    <!-- Practice tutorial -->
+    <section id="view-tutorial" class="screen" aria-label="チュートリアル" hidden>
+      <div class="tut-head" id="tut-head"></div>
+      <div class="tut-instruct-wrap">
+        <div class="tut-instruct" id="tut-instruct" tabindex="0" role="status"
+             aria-label="チュートリアルの指示（長いときはこの中だけスクロールできます）"></div>
+        <p class="tut-hint" id="tut-hint" aria-live="polite"></p>
+      </div>
+      <div class="board-fill"><div class="board-center"><div class="board-unit" id="board-tutorial"></div></div></div>
+      <div id="tray-tutorial"></div>
+      <div class="btn-row" id="tut-btns"></div>
+    </section>
+
+    <!-- Wave-clear veil -->
+    <div class="veil wave-veil" id="wave-veil" role="status" hidden></div>
+    <!-- Stage-clear veil -->
+    <div class="veil stage-veil" id="stage-veil" role="dialog" hidden></div>
+    <!-- Save failure toast -->
+    <p class="save-toast" id="save-toast" hidden><span>対局の保存に失敗しました（このまま遊べます）</span></p>
+
+    <!-- Piece types dialog -->
+    <div class="dialog-back" id="pieces-back" role="dialog" aria-label="駒の種類" hidden>
+      <div class="dialog">
+        <div class="dialog-head">
+          <h2>駒の種類</h2>
+          <button type="button" class="dialog-close" data-action="close-pieces" aria-label="駒の種類を閉じる">閉じる</button>
+        </div>
+        <p class="piece-legend">
+          <span class="legend-own">● 緑</span>＝自分の駒の動き　<span class="legend-enemy">◎ 赤</span>＝敵の進み方<br>
+          矢印が盤の外へ出る駒は、その先まで進める／跳べるよ。赤い「2」は敵が最大2マスまで。
+        </p>
+        <p class="chain-note"><b>連続</b>：敵を取ると、敵が動く前にもう1手動けるよ（最大3手連続）。ただし<b>同じ駒は連続で動かせない</b>から、次は別の駒で取ろう。取らない手やパスでは連続は終わって敵の番になる。中級・上級・エンドレスでは、敵が<b>2体同時に出現</b>することもあるよ（waveが進むほど頻繁になる）。連続中は直前に動かした駒が<b>灰色</b>になって動かせないよ。耐久3の<b>ボス</b>への攻撃でも連続が発生するから、違う駒3枚の連撃で1ターンで倒せるよ（倒すまでは攻撃した駒は元のマスに留まる）。</p>
+        <div id="piece-rows"></div>
+        <button type="button" class="dialog-tutorial" data-action="pieces-tutorial">実践チュートリアルで練習する（8ステップ）</button>
+      </div>
+    </div>
+    <script>
+    "use strict";
+    /* ================================================================
+       将棋ディフェンス — public static version.
+       Same game as the original space, but with no server: unlocks,
+       best record, sound setting and in-progress stages are kept in
+       this browser's localStorage (this device only).
+       ================================================================ */
+
+    /* ---------- game logic (ported from the original) ---------- */
+    var CASTLE_MAX_HP = 5;
+    var CASTLE_R = 4;
+    var CASTLE_C = 2;
+    var DROP_ROWS = [4, 3];
+    var PIECE_NAMES = { pawn: "歩", knight: "桂馬", rook: "飛車", bishop: "角", gold: "金将", silver: "銀将", castle: "防衛ライン" };
+    var PIECE_KANJI = { pawn: "歩", knight: "桂", rook: "飛", bishop: "角", gold: "金", silver: "銀" };
+    var ENEMY_HINTS = {
+      pawn: "まっすぐ前に1歩だけ進みます。列は変えず、斜めには動きません。下の列に届いただけでは耐久値は減らず、盤面の下へ抜けると1減少します。",
+      knight: "前に2つ・横に1つ跳んで、中央列に近づく方へ進みます。下の列に着地しただけでは耐久値は減らず、盤面の下へ跳び越えると1減ります。",
+      bishop: "斜め前に最大2マス、中央列に近づく方へ飛んできます。途中の駒は飛び越えず、あなたの駒がいれば取ってそこで止まり、敵の駒がいればその手前で止まります。2マスで盤面の下へ抜けると耐久値が1減少します（あなたの角は全距離動けます）。",
+      rook: "前に最大2マス飛んできます。前がふさがれているときは横に最大2マス、中央列へ寄ります。途中の駒は飛び越えず、あなたの駒がいれば取ってそこで止まり、敵の駒がいればその手前で止まります。2マスで盤面の下へ抜けると耐久値が1減少します（あなたの飛車は全距離動けます）。",
+      gold: "金色のボーナス敵です。前・斜め前・横のいずれかへ1歩進みます。防衛ラインを越えても耐久値は減りません。取れば白い金将として手持ちに加わります。",
+      silver: "中級の最終waveに来る銀将ボスです。前・斜め前に1歩ずつ進みます。耐久は3あって、攻撃が当たるたび1減ります。ラインを越えると耐久値が1減少し、倒せば銀将が手持ちに加わります。",
+    };
+    var HAND_ORDER = ["rook", "bishop", "gold", "silver", "knight", "pawn"];
+    var STARTING_HAND = ["knight", "pawn", "pawn", "pawn", "pawn"];
+    var STAGES = [
+      { id: "beginner", name: "初級", targetWave: 3, description: "wave3まで守り切ったらクリア" },
+      { id: "intermediate", name: "中級", targetWave: 5, description: "wave5まで。2waveごとにボーナス金将、最終waveの真ん中あたりに耐久3の銀将ボスが来る（2体同時出現あり）" },
+      { id: "advanced", name: "上級", targetWave: 7, description: "wave7まで。2waveごとにボーナス金将、最終waveの真ん中あたりに耐久3のボス飛車が来る" },
+      { id: "endless", name: "エンドレス", targetWave: null, description: "倒れるまで無限に難しくなる。2waveごとにボーナス金将、後半は耐久3のボスも来る" },
+    ];
+    function stageConfig(id) {
+      for (var i = 0; i < STAGES.length; i++) if (STAGES[i].id === id) return STAGES[i];
+      return STAGES[3];
+    }
+    function squareName(r, c) { return "abcde".charAt(c) + (5 - r); }
+
+    var STAGE_WAVES = {
+      beginner: [[4,0,0,0],[4,2,1,0],[3,4,1,1]],
+      intermediate: [[4,1,0,0],[4,3,1,0],[3,5,1,1],[3,7,2,1],[3,9,2,2]],
+      advanced: [[4,1,1,0],[4,3,1,1],[3,5,2,1],[3,7,2,2],[3,9,3,2],[3,11,3,2],[3,13,3,3]],
+    };
+    function repeatType(type, n) { var a = []; for (var i = 0; i < n; i++) a.push(type); return a; }
+    function waveTypes(wave, stageId) {
+      stageId = stageId || "endless";
+      var pawn, knight, bishop, rook;
+      if (stageId !== "endless") {
+        var table = STAGE_WAVES[stageId];
+        var row = table[Math.min(wave, table.length) - 1] || table[table.length - 1];
+        pawn = row[0]; knight = row[1]; bishop = row[2]; rook = row[3];
+      } else if (wave === 1) { pawn = 4; knight = 0; bishop = 0; rook = 0; }
+      else if (wave === 2) { pawn = 4; knight = 2; bishop = 1; rook = 0; }
+      else if (wave === 3) { pawn = 3; knight = 4; bishop = 1; rook = 1; }
+      else if (wave === 4) { pawn = 3; knight = 7; bishop = 2; rook = 1; }
+      else {
+        pawn = 3;
+        knight = 7 + 3 * (wave - 4);
+        bishop = 2 + Math.floor((wave - 4) / 2);
+        rook = 1 + Math.floor((wave - 4) / 2);
+      }
+      var types = repeatType("pawn", pawn);
+      var specials = repeatType("knight", knight).concat(repeatType("bishop", bishop), repeatType("rook", rook));
+      specials.forEach(function (type, i) {
+        var at = Math.min(types.length, Math.max(2, Math.floor(((i + 1) * (types.length + specials.length)) / (specials.length + 1))));
+        types.splice(at, 0, type);
+      });
+      return types;
+    }
+    function hasBoss(wave, stageId) {
+      return (stageId === "intermediate" && wave >= 5) ||
+             (stageId === "advanced" && wave >= 7) ||
+             (stageId === "endless" && wave >= 6 && wave % 3 === 0);
+    }
+    /* Intermediate's final-wave boss is a silver general (weaker than the
+       unlimited rook boss of advanced / endless). */
+    function bossType(wave, stageId) {
+      return stageId === "intermediate" ? "silver" : "rook";
+    }
+    var BOSS_MAX_HP = 3;
+    function bossHpOf(entry) {
+      return entry && typeof entry.bossHp === "number" ? entry.bossHp : BOSS_MAX_HP;
+    }
+    function hasBonusGold(wave, stageId) {
+      return wave % 2 === 0 &&
+        (stageId === "intermediate" || stageId === "advanced" || stageId === "endless");
+    }
+    /* Enemies sometimes enter two at a time, so a rook that dives up to
+       snipe a fresh enemy cannot also deal with its partner (and the
+       same piece cannot move twice in a chain). Beginner and the tutorial
+       always spawn one at a time; in the other stages pairs are every
+       third spawn in wave2-3 and every other spawn from wave4 on. */
+    function spawnBatchSize(wave, stageId, groupIndex) {
+      if (!stageId) return 1; /* tutorial */
+      var period = 0;
+      if (stageId === "beginner") period = 0;
+      else if (wave === 2 || wave === 3) period = 3;
+      else if (wave >= 4) period = 2;
+      if (!period) return 1;
+      return (groupIndex + 1) % period === 0 ? 2 : 1;
+    }
+    function spawnLineList(state) {
+      var line = state ? state.spawnLine : null;
+      if (!line) return [];
+      return Array.isArray(line) ? line : [line];
+    }
+    function waveEnemyTotal(wave, stageId) {
+      stageId = stageId || "endless";
+      return waveTypes(wave, stageId).length + (hasBoss(wave, stageId) ? 1 : 0) +
+        (hasBonusGold(wave, stageId) ? 1 : 0);
+    }
+    function makeSpawnQueue(wave, rng, stageId) {
+      stageId = stageId || "endless";
+      var prevColumn = -1;
+      function pickColumn() {
+        var column = Math.floor(rng() * 5);
+        for (var tries = 0; tries < 3 && column === prevColumn; tries++) column = Math.floor(rng() * 5);
+        prevColumn = column;
+        return column;
+      }
+      var queue = waveTypes(wave, stageId).map(function (type) {
+        return { type: type, column: pickColumn() };
+      });
+      if (hasBoss(wave, stageId)) {
+        /* The boss is previewed mid-wave (3-move countdown, as before),
+           once about half the wave has come out, with normal enemies
+           still queued behind it. Camping its entry column therefore
+           leaves the rest of the board thin while other enemies advance,
+           and the boss arrives among them instead of alone at the end. */
+        var bossAt = Math.floor(queue.length / 2);
+        var bossColumn = pickColumn();
+        for (var tries = 0; tries < 6 &&
+             ((queue[bossAt - 1] && queue[bossAt - 1].column === bossColumn) ||
+              (queue[bossAt] && queue[bossAt].column === bossColumn)); tries++) {
+          bossColumn = Math.floor(rng() * 5);
+        }
+        prevColumn = bossColumn;
+        queue.splice(bossAt, 0,
+          { type: bossType(wave, stageId), column: bossColumn, boss: true, bossHp: BOSS_MAX_HP });
+      }
+      if (hasBonusGold(wave, stageId)) queue.push({ type: "gold", column: pickColumn(), bonus: true });
+      return queue;
+    }
+    function takeSpawnLine(state) {
+      var line = spawnLineList(state).slice();
+      var queue = state.spawnQueue.slice();
+      if (queue.length === 0) return state;
+      if (line.some(function (e) { return e.boss || e.bonus; })) return state;
+      var groupIndex = state.spawnGroupCount || 0;
+      var target = spawnBatchSize(state.wave, state.stageId, groupIndex);
+      var startedGroup = line.length === 0;
+      while (line.length < target && queue.length > 0) {
+        var next = queue[0];
+        if (next.boss || next.bonus) {
+          if (line.length > 0) break; /* boss / bonus always enter solo */
+          line.push(next.boss ? Object.assign({}, next, { countdown: 3, bossHp: bossHpOf(next) }) : next);
+          queue.shift();
+          break;
+        }
+        if (line.some(function (e) { return e.column === next.column; })) break;
+        line.push(next);
+        queue.shift();
+      }
+      if (line.length === spawnLineList(state).length && queue.length === state.spawnQueue.length) return state;
+      return Object.assign({}, state, {
+        spawnLine: line,
+        spawnQueue: queue,
+        spawnCooldown: 0,
+        spawnGroupCount: startedGroup ? groupIndex + 1 : groupIndex,
+      });
+    }
+    function initialState(rng, stageId) {
+      rng = rng || Math.random;
+      stageId = stageId || "endless";
+      return takeSpawnLine({
+        pieces: [],
+        hand: STARTING_HAND.slice(),
+        castleHp: CASTLE_MAX_HP,
+        wave: 1,
+        stageId: stageId,
+        targetWave: stageConfig(stageId).targetWave,
+        stageCleared: false,
+        spawnQueue: makeSpawnQueue(1, rng, stageId),
+        spawnLine: [],
+        spawnCooldown: 0,
+        spawnGroupCount: 0,
+        defeated: 0,
+        waveDefeated: 0,
+        waveTotal: waveEnemyTotal(1, stageId),
+        turnCount: 0,
+        chainUsed: 0,
+        chainLeft: 0,
+        chainLastPieceId: null,
+        gameOver: false,
+        moveLog: ["wave1が来ました"],
+        lastMove: null,
+        nextId: 1,
+      });
+    }
+    function enemiesOnBoard(state) {
+      return state.pieces.filter(function (p) { return p.color === "black"; });
+    }
+    function enemiesRemaining(state) {
+      return enemiesOnBoard(state).length + state.spawnQueue.length + spawnLineList(state).length;
+    }
+    function waveProgress(state) {
+      var total = state.waveTotal != null ? state.waveTotal : waveEnemyTotal(state.wave, state.stageId || "endless");
+      if (typeof state.waveDefeated === "number") {
+        return { defeated: Math.min(state.waveDefeated, total), total: total };
+      }
+      var defeated = 0;
+      (state.moveLog || []).forEach(function (entry) {
+        if (entry.indexOf("クリア！") >= 0) defeated = 0;
+        else if (/を取った（手持ちに加わった）/.test(entry) || /を倒した！.+が手持ちに加わった/.test(entry)) defeated += 1;
+      });
+      return { defeated: Math.min(defeated, total), total: total };
+    }
+    function legalPlayerMoves(state) {
+      if (state.gameOver) return [];
+      var bySquare = {};
+      state.pieces.forEach(function (p) { bySquare[p.r + "," + p.c] = p; });
+      var moves = [];
+      function push(piece, toR, toC) {
+        if (toR < 0 || toR > 4 || toC < 0 || toC > 4) return false;
+        var target = bySquare[toR + "," + toC];
+        if (!target) {
+          moves.push({ pieceId: piece.id, fromR: piece.r, fromC: piece.c, toR: toR, toC: toC, kind: "move" });
+          return true;
+        }
+        if (target.color === "black") {
+          var captureMove = { pieceId: piece.id, fromR: piece.r, fromC: piece.c, toR: toR, toC: toC, kind: "capture", capturedId: target.id };
+          if (target.boss) {
+            captureMove.boss = true;
+            captureMove.bossHp = bossHpOf(target);
+          }
+          moves.push(captureMove);
+        }
+        return false;
+      }
+      state.pieces.forEach(function (piece) {
+        if (piece.color !== "white" || piece.type === "castle") return;
+        if (state.chainLeft > 0 && state.chainLastPieceId && piece.id === state.chainLastPieceId) return;
+        var r = piece.r, c = piece.c;
+        if (piece.type === "pawn") {
+          push(piece, r - 1, c);
+        } else if (piece.type === "knight") {
+          push(piece, r - 2, c - 1);
+          push(piece, r - 2, c + 1);
+        } else if (piece.type === "gold") {
+          [[-1,0],[-1,-1],[-1,1],[0,-1],[0,1],[1,0]].forEach(function (d) {
+            push(piece, r + d[0], c + d[1]);
+          });
+        } else if (piece.type === "silver") {
+          [[-1,0],[-1,-1],[-1,1],[1,-1],[1,1]].forEach(function (d) {
+            push(piece, r + d[0], c + d[1]);
+          });
+        } else {
+          var dirs = piece.type === "rook"
+            ? [[-1,0],[1,0],[0,-1],[0,1]]
+            : [[-1,-1],[-1,1],[1,-1],[1,1]];
+          dirs.forEach(function (d) {
+            var nr = r + d[0], nc = c + d[1];
+            while (push(piece, nr, nc)) { nr += d[0]; nc += d[1]; }
+          });
+        }
+      });
+      var handTypes = [];
+      state.hand.forEach(function (t) { if (handTypes.indexOf(t) < 0) handTypes.push(t); });
+      handTypes.forEach(function (type) {
+        DROP_ROWS.forEach(function (r) {
+          for (var c = 0; c < 5; c++) {
+            if (bySquare[r + "," + c]) continue;
+            moves.push({ pieceId: "hand-" + type, pieceType: type, fromR: -1, fromC: -1, toR: r, toC: c, kind: "drop" });
+          }
+        });
+      });
+      return moves;
+    }
+    var PASS_MOVE = { pieceId: "", fromR: -1, fromC: -1, toR: -1, toC: -1, kind: "pass" };
+    function applyPlayerMove(state, move) {
+      if (state.gameOver) return state;
+      var pieces = state.pieces.map(function (p) { return Object.assign({}, p); });
+      var hand = state.hand.slice();
+      var defeated = state.defeated;
+      var waveDefeated = state.waveDefeated || 0;
+      var chainUsed = state.chainUsed || 0;
+      var chainLeft = 0;
+      var wasChain = (state.chainLeft || 0) > 0;
+      var chainLastPieceId = wasChain && move.kind === "pass" ? (state.chainLastPieceId || null) : null;
+      var capturedEnemy = false;
+      var bossSurvives = false;
+      var log;
+      if (move.kind === "pass") {
+        log = "パスした";
+      } else if (move.kind === "drop") {
+        var type = move.pieceType;
+        if (!type) return state;
+        var idx = hand.indexOf(type);
+        if (idx < 0) return state;
+        hand.splice(idx, 1);
+        pieces.push({ id: "p-" + state.nextId, type: type, color: "white", r: move.toR, c: move.toC });
+        /* A piece dropped from hand during a chain also counts as the
+           piece just moved, so it stays greyed / locked for that chain. */
+        if (wasChain) chainLastPieceId = "p-" + state.nextId;
+        log = PIECE_NAMES[type] + "を" + squareName(move.toR, move.toC) + "に置いた";
+      } else {
+        var mover = null;
+        pieces.forEach(function (p) { if (p.id === move.pieceId) mover = p; });
+        if (!mover) return state;
+        if (move.capturedId) {
+          var captured = null;
+          pieces.forEach(function (p) { if (p.id === move.capturedId) captured = p; });
+          if (captured && captured.boss && bossHpOf(captured) > 1) {
+            /* Boss durability 3: a hit deals 1 and still starts a chain,
+               but the attacker stays on its own square. Only the killing
+               blow advances, counts as defeated, and gives the rook. */
+            capturedEnemy = true;
+            bossSurvives = true;
+            var bossRemaining = bossHpOf(captured) - 1;
+            pieces = pieces.map(function (p) {
+              return p.id === captured.id ? Object.assign({}, p, { bossHp: bossRemaining }) : p;
+            });
+            log = PIECE_NAMES[mover.type] + "でボス" + PIECE_NAMES[captured.type] + "に攻撃！残り耐久" + bossRemaining +
+              "（倒すまでは攻撃した駒は元のマスに留まる）";
+          } else if (captured && captured.type !== "castle") {
+            capturedEnemy = true;
+            hand.push(captured.type);
+            defeated += 1;
+            waveDefeated += 1;
+            log = captured.boss
+              ? "ボス" + PIECE_NAMES[captured.type] + "を倒した！" + PIECE_NAMES[captured.type] + "が手持ちに加わった"
+              : captured.bonus
+                ? "ボーナス敵の金将を取った（手持ちに加わった）"
+                : PIECE_NAMES[mover.type] + "で" + PIECE_NAMES[captured.type] + "を取った（手持ちに加わった）";
+          } else {
+            log = PIECE_NAMES[mover.type] + "を動かした";
+          }
+          if (!bossSurvives) {
+            pieces = pieces.filter(function (p) { return p.id !== move.capturedId; });
+          }
+        } else {
+          log = PIECE_NAMES[mover.type] + "を" + squareName(move.fromR, move.fromC) + "から" + squareName(move.toR, move.toC) + "へ動かした";
+        }
+        if (!bossSurvives) {
+          pieces = pieces.map(function (p) {
+            return p.id === move.pieceId ? Object.assign({}, p, { r: move.toR, c: move.toC }) : p;
+          });
+        }
+      }
+      if (capturedEnemy && chainUsed < 2) {
+        chainUsed += 1;
+        chainLeft = 1;
+        chainLastPieceId = move.pieceId;
+        log += "。連続！別の駒でもう1手動ける（同じ駒は連続で動かせない）";
+      } else if (wasChain && move.kind !== "pass" && move.kind !== "drop") {
+        chainLastPieceId = move.pieceId;
+      }
+      return Object.assign({}, state, {
+        pieces: pieces,
+        hand: hand,
+        chainUsed: chainUsed,
+        chainLeft: chainLeft,
+        chainLastPieceId: chainLastPieceId,
+        defeated: defeated,
+        waveDefeated: waveDefeated,
+        waveTotal: state.waveTotal != null ? state.waveTotal : waveEnemyTotal(state.wave, state.stageId || "endless"),
+        turnCount: state.turnCount + 1,
+        moveLog: state.moveLog.concat([log]),
+        lastMove: move.kind === "pass" ? null
+          : move.kind === "drop"
+            ? { fromR: move.toR, fromC: move.toC, toR: move.toR, toC: move.toC }
+            : { fromR: move.fromR, fromC: move.fromC, toR: move.toR, toC: move.toC },
+        nextId: state.nextId + 1,
+      });
+    }
+    function enemyKnightCandidates(piece) {
+      return [[piece.r + 2, piece.c - 1], [piece.r + 2, piece.c + 1]].sort(function (a, b) {
+        return Math.abs(a[1] - CASTLE_C) - Math.abs(b[1] - CASTLE_C) || a[1] - b[1];
+      });
+    }
+    function enemySlide(piece) {
+      var c = piece.c;
+      if (piece.type === "pawn") return { dirs: [[1, 0]], maxSteps: 1 };
+      if (piece.type === "bishop") {
+        return {
+          dirs: [[1,-1],[1,1]].sort(function (a, b) {
+            return Math.abs(c + a[1] - CASTLE_C) - Math.abs(c + b[1] - CASTLE_C) || a[1] - b[1];
+          }),
+          maxSteps: 2,
+        };
+      }
+      if (piece.type === "rook") {
+        var dirs = [[1, 0]];
+        if (c !== CASTLE_C) dirs.push([0, Math.sign(CASTLE_C - c)]);
+        return { dirs: dirs, maxSteps: piece.boss ? 99 : 2 };
+      }
+      return { dirs: [], maxSteps: 0 };
+    }
+    function planEnemyMoves(state) {
+      if (state.gameOver) return [];
+      var occ = {};
+      state.pieces.forEach(function (p) { occ[p.r + "," + p.c] = Object.assign({}, p); });
+      var enemies = Object.keys(occ).map(function (k) { return occ[k]; })
+        .filter(function (p) { return p.color === "black"; })
+        .sort(function (a, b) {
+          return b.r - a.r || Math.abs(a.c - CASTLE_C) - Math.abs(b.c - CASTLE_C) || a.c - b.c;
+        });
+      var steps = [];
+      enemies.forEach(function (enemy) {
+        if (enemy.type === "castle") return;
+        var dest = null;
+        if (enemy.type === "knight") {
+          var cands = enemyKnightCandidates(enemy);
+          for (var i = 0; i < cands.length; i++) {
+            var toR = cands[i][0], toC = cands[i][1];
+            if (toC < 0 || toC > 4) continue;
+            var target = occ[toR + "," + toC];
+            if (target && target.color === "black") continue;
+            dest = {
+              toR: toR, toC: toC,
+              kind: toR > CASTLE_R ? "castleHit" : target ? "capture" : "move",
+              capturedId: target && target.type !== "castle" ? target.id : undefined,
+            };
+            break;
+          }
+        } else if (enemy.type === "gold" || enemy.type === "silver") {
+          var goldCands = [];
+          var stepDirs = enemy.type === "silver"
+            ? [[1,0],[1,-1],[1,1]]
+            : [[1,0],[1,-1],[1,1],[0,-1],[0,1]];
+          stepDirs.forEach(function (dir, order) {
+            var toR = enemy.r + dir[0], toC = enemy.c + dir[1];
+            if (toC < 0 || toC > 4) return;
+            var straight = dir[0] === 1 && dir[1] === 0;
+            if (toR > CASTLE_R) {
+              goldCands.push({ toR: toR, toC: toC, kind: "castleHit", order: order, rank: straight ? 0 : 3, center: 0 });
+              return;
+            }
+            var target = occ[toR + "," + toC];
+            if (target && target.color === "black") return;
+            goldCands.push({
+              toR: toR, toC: toC,
+              kind: target ? "capture" : "move",
+              capturedId: target && target.type !== "castle" ? target.id : undefined,
+              order: order,
+              rank: straight ? 0 : target ? 2 : 1,
+              center: Math.abs(toC - CASTLE_C),
+            });
+          });
+          goldCands.sort(function (a, b) {
+            return a.rank - b.rank || a.center - b.center || a.order - b.order;
+          });
+          if (goldCands.length) dest = goldCands[0];
+        } else {
+          var slide = enemySlide(enemy);
+          for (var d = 0; d < slide.dirs.length && !dest; d++) {
+            var dr = slide.dirs[d][0], dc = slide.dirs[d][1];
+            var slideDest = null;
+            for (var step = 1; step <= slide.maxSteps; step++) {
+              var nr = enemy.r + dr * step, nc = enemy.c + dc * step;
+              if (nc < 0 || nc > 4) break;
+              if (nr > CASTLE_R) { slideDest = { toR: nr, toC: nc, kind: "castleHit" }; break; }
+              var t = occ[nr + "," + nc];
+              if (t && t.color === "black") break;
+              if (t) {
+                slideDest = { toR: nr, toC: nc, kind: "capture", capturedId: t.type !== "castle" ? t.id : undefined };
+                break;
+              }
+              slideDest = { toR: nr, toC: nc, kind: "move" };
+            }
+            if (slideDest) dest = slideDest;
+          }
+        }
+        if (!dest) return;
+        steps.push({
+          pieceId: enemy.id, type: enemy.type, boss: enemy.boss, bonus: enemy.bonus,
+          damage: dest.kind === "castleHit" ? (enemy.bonus ? 0 : enemy.boss && enemy.type === "rook" ? 2 : 1) : undefined,
+          fromR: enemy.r, fromC: enemy.c, toR: dest.toR, toC: dest.toC,
+          kind: dest.kind, capturedId: dest.capturedId,
+        });
+        delete occ[enemy.r + "," + enemy.c];
+        if (dest.capturedId) delete occ[dest.toR + "," + dest.toC];
+        if (dest.kind !== "castleHit") {
+          enemy.r = dest.toR; enemy.c = dest.toC;
+          occ[dest.toR + "," + dest.toC] = enemy;
+        }
+      });
+      var claimedColumns = {};
+      spawnLineList(state).forEach(function (line) {
+        if (line.boss && (line.countdown || 1) > 1) return;
+        if (claimedColumns[line.column]) return;
+        var entry = occ["0," + line.column];
+        if (!entry || entry.color === "white") {
+          claimedColumns[line.column] = true;
+          steps.push({
+            pieceId: "spawn-line", type: line.type, boss: line.boss, bonus: line.bonus,
+            bossHp: line.boss ? bossHpOf(line) : undefined,
+            fromR: -1, fromC: line.column, toR: 0, toC: line.column, kind: "enter",
+            capturedId: entry && entry.type !== "castle" ? entry.id : undefined,
+          });
+        }
+      });
+      return steps;
+    }
+    function applyEnemyStep(state, step) {
+      if (state.gameOver) return state;
+      var pieces = state.pieces.map(function (p) { return Object.assign({}, p); });
+      var castleHp = state.castleHp;
+      var gameOver = false;
+      var log = state.moveLog.slice();
+      function findPiece(id) {
+        var found = null;
+        pieces.forEach(function (p) { if (p.id === id) found = p; });
+        return found;
+      }
+      if (step.kind === "enter") {
+        if (step.capturedId) {
+          var cap = findPiece(step.capturedId);
+          if (cap) log.push("出現ラインから入ってきた" + PIECE_NAMES[step.type] + "に" + PIECE_NAMES[cap.type] + "を取られた");
+          pieces = pieces.filter(function (p) { return p.id !== step.capturedId; });
+        }
+        pieces.push({ id: "e-" + state.nextId, type: step.type, color: "black", boss: step.boss, bonus: step.bonus, bossHp: step.boss ? bossHpOf(step) : undefined, r: step.toR, c: step.toC });
+        var restLine = spawnLineList(state).slice();
+        for (var li = 0; li < restLine.length; li++) {
+          if (restLine[li].column === step.toC && restLine[li].type === step.type) {
+            restLine.splice(li, 1);
+            break;
+          }
+        }
+        return Object.assign({}, state, { pieces: pieces, spawnLine: restLine, nextId: state.nextId + 1, moveLog: log });
+      }
+      if (step.kind === "castleHit") {
+        var damage = step.damage != null ? step.damage : (step.bonus ? 0 : step.boss && step.type === "rook" ? 2 : 1);
+        castleHp = Math.max(0, castleHp - damage);
+        pieces = pieces.filter(function (p) { return p.id !== step.pieceId; });
+        if (damage === 0) {
+          log.push("ボーナス敵の金将が防衛ラインを越えて去った（耐久値は減らない）");
+        } else {
+          log.push(castleHp === 0
+            ? (step.boss ? "ボス" : "") + PIECE_NAMES[step.type] + "が防衛ラインを越えて、防衛失敗"
+            : (step.boss ? "ボス" : "") + PIECE_NAMES[step.type] + "が防衛ラインを越えた！耐久値が" + damage + "減って" + castleHp + "になった");
+        }
+        if (damage > 0 && castleHp === 0) {
+          gameOver = true;
+          pieces = pieces.filter(function (p) { return p.type !== "castle"; });
+        }
+      } else {
+        if (step.capturedId) {
+          var cap2 = findPiece(step.capturedId);
+          if (cap2) log.push("敵の" + PIECE_NAMES[step.type] + "に" + PIECE_NAMES[cap2.type] + "を取られた");
+          pieces = pieces.filter(function (p) { return p.id !== step.capturedId; });
+        }
+        pieces = pieces.map(function (p) {
+          return p.id === step.pieceId ? Object.assign({}, p, { r: step.toR, c: step.toC }) : p;
+        });
+      }
+      return Object.assign({}, state, { pieces: pieces, castleHp: castleHp, gameOver: gameOver, moveLog: log });
+    }
+    function finishTurn(state, rng) {
+      rng = rng || Math.random;
+      if (state.gameOver) return { state: Object.assign({}, state, { chainUsed: 0, chainLeft: 0, chainLastPieceId: null }), waveCleared: false, healed: 0, stageCleared: false };
+      var current = Object.assign({}, state, { chainUsed: 0, chainLeft: 0, chainLastPieceId: null });
+      if (current.spawnQueue.length === 0 && spawnLineList(current).length === 0 && enemiesOnBoard(current).length === 0) {
+        var stageId = current.stageId || "endless";
+        var targetWave = current.targetWave != null ? current.targetWave : stageConfig(stageId).targetWave;
+        var isFinalWave = targetWave !== null && current.wave >= targetWave;
+        var wave = current.wave + 1;
+        var healed = Math.min(1, CASTLE_MAX_HP - current.castleHp);
+        var castleHp = current.castleHp + healed;
+        var returned = [];
+        current.pieces.forEach(function (p) {
+          if (p.color === "white" && p.type !== "castle") returned.push(p.type);
+        });
+        if (isFinalWave) {
+          current = Object.assign({}, current, {
+            castleHp: castleHp, pieces: [], hand: current.hand.concat(returned),
+            lastMove: null, spawnQueue: [], spawnLine: [], spawnCooldown: 0, spawnGroupCount: 0,
+            stageCleared: true,
+            moveLog: current.moveLog.concat(["wave" + current.wave + " クリア！ステージクリア！"]),
+          });
+          return { state: current, waveCleared: true, healed: healed, stageCleared: true };
+        }
+        current = takeSpawnLine(Object.assign({}, current, {
+          wave: wave, waveDefeated: 0, waveTotal: waveEnemyTotal(wave, stageId),
+          castleHp: castleHp, pieces: [], hand: current.hand.concat(returned),
+          lastMove: null, spawnQueue: makeSpawnQueue(wave, rng, stageId),
+          spawnLine: [], spawnCooldown: 0, spawnGroupCount: 0,
+          moveLog: current.moveLog.concat([healed > 0
+            ? "wave" + current.wave + " クリア！盤面の駒" + returned.length + "枚が手持ちに戻り、耐久値が1回復して" + castleHp + "になった。wave" + wave + "が来ます"
+            : "wave" + current.wave + " クリア！盤面の駒" + returned.length + "枚が手持ちに戻った（耐久値は満タン）。wave" + wave + "が来ます"]),
+        }));
+        return { state: current, waveCleared: true, healed: healed, stageCleared: false };
+      }
+      var bossLine = null;
+      spawnLineList(current).forEach(function (e) { if (e.boss) bossLine = e; });
+      if (bossLine && (bossLine.countdown || 1) > 1) {
+        current = Object.assign({}, current, {
+          spawnLine: spawnLineList(current).map(function (e) {
+            return e.boss ? Object.assign({}, e, { countdown: (e.countdown || 1) - 1 }) : e;
+          }),
+        });
+        return { state: current, waveCleared: false, healed: 0, stageCleared: false };
+      }
+      if (current.spawnQueue.length > 0) {
+        current = takeSpawnLine(current);
+      }
+      return { state: current, waveCleared: false, healed: 0, stageCleared: false };
+    }
+
+    /* ---------- small helpers ---------- */
+    function $(id) { return document.getElementById(id); }
+    function esc(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+
+    /* ---------- SVG pieces / bands ---------- */
+    function bossHpBadgeHTML(hp) {
+      var remaining = Math.max(0, Math.min(BOSS_MAX_HP, hp));
+      var hearts = "♥♥♥".slice(0, remaining) + "♡♡♡".slice(0, BOSS_MAX_HP - remaining);
+      return '<span class="boss-hp" aria-hidden="true">耐久' + hearts + "</span>";
+    }
+    function pieceTileSVG(color, type, boss, bonus) {
+      /* Only the enemy (bonus) gold is gold-coloured; once captured it
+         becomes a plain white piece like every other ally. */
+      var isGold = color === "black" && (type === "gold" || bonus);
+      var isSilverBoss = boss && type === "silver";
+      var fill = isSilverBoss ? "#cfd8e3" : boss ? "#7a1020" : isGold ? "#f5b921" : color === "white" ? "#f7ead0" : "#2b2e36";
+      var stroke = boss ? "#ffd94d" : isGold ? "#8a6a00" : color === "white" ? "#8a6a35" : "#c8b98a";
+      var text = isSilverBoss ? "#26303d" : boss ? "#ffe98a" : isGold ? "#5a4300" : color === "white" ? "#2a2118" : "#f3ecd9";
+      var points = color === "white" ? "50,4 90,22 84,96 16,96 10,22" : "50,96 10,78 16,4 84,4 90,78";
+      var size = boss ? "104%" : bonus ? "96%" : "88%";
+      var html = '<svg viewBox="0 0 100 100" aria-hidden="true" style="width:' + size + ";height:" + size + ";" +
+        (boss ? "filter:drop-shadow(0 0 6px " + (isSilverBoss ? "rgba(140,165,200,.95)" : "rgba(214,48,38,.85)") + ");"
+          : isGold ? "filter:drop-shadow(0 0 5px rgba(245,185,33,.8));" : "") + '">' +
+        '<polygon points="' + points + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (boss ? 6 : isGold ? 5 : 4) + '" stroke-linejoin="round"/>';
+      if (isGold && !boss) {
+        html += '<polygon points="' + (color === "white" ? "50,12 82,27 77,89 23,89 18,27" : "50,88 18,73 23,11 77,11 82,73") +
+          '" fill="none" stroke="rgba(138,106,0,.55)" stroke-width="2" stroke-linejoin="round"/>';
+      }
+      if (boss) {
+        html += '<polygon points="22,10 30,0 38,9 50,-2 62,9 70,0 78,10 74,18 26,18" fill="#ffd94d" stroke="#8a6a00" stroke-width="2" stroke-linejoin="round" transform="translate(0 4)"/>' +
+          '<text x="50" y="30" text-anchor="middle" font-size="15" font-weight="900" fill="' +
+          (isSilverBoss ? "#8a6a00" : "#ffd94d") + '" letter-spacing="2">BOSS</text>';
+      }
+      html += '<text x="50" y="' + (boss ? 62 : 52) + '" text-anchor="middle" dominant-baseline="central" font-size="' + (boss ? 42 : 46) +
+        '" font-weight="900" fill="' + text + '" style="font-family:\'Hiragino Mincho ProN\',\'Yu Mincho\',\'Noto Serif JP\',serif">' +
+        PIECE_KANJI[type] + "</text></svg>";
+      return html;
+    }
+    function dangerMarkSVG() {
+      return '<svg viewBox="0 0 100 100" aria-hidden="true" style="width:100%;height:100%;display:block">' +
+        '<path d="M50 8 L94 86 Q96 92 89 92 L11 92 Q4 92 6 86 Z" fill="#d63026" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>' +
+        '<rect x="45" y="38" width="10" height="30" rx="5" fill="#ffffff"/>' +
+        '<circle cx="50" cy="79" r="6" fill="#ffffff"/></svg>';
+    }
+    function lockIconSVG(open) {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px;flex-shrink:0" fill="none">' +
+        '<rect x="4" y="10" width="16" height="10" rx="2.5" fill="currentColor" opacity="0.9"/>' +
+        '<path d="' + (open ? "M8 10V7a4 4 0 0 1 7.8-1.3" : "M8 10V7a4 4 0 0 1 8 0v3") + '" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>' +
+        '<circle cx="12" cy="15" r="1.8" fill="var(--bg)"/></svg>';
+    }
+    function spawnBandBgSVG() {
+      var html = '<svg class="band-bg" viewBox="0 0 500 75" aria-hidden="true" preserveAspectRatio="none">';
+      [100, 200, 300, 400].forEach(function (x) {
+        html += '<line x1="' + x + '" y1="0" x2="' + x + '" y2="75" stroke="rgba(255,255,255,.13)" stroke-width="2"/>';
+      });
+      [50, 150, 250, 350, 450].forEach(function (cx) {
+        html += '<polyline points="' + (cx - 13) + ",50 " + cx + ",60 " + (cx + 13) + ',50" fill="none" stroke="rgba(255,178,158,.4)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+      });
+      html += '<line x1="0" y1="71" x2="500" y2="71" stroke="#d63026" stroke-width="5" stroke-dasharray="15 9"/></svg>';
+      return html;
+    }
+    function defenseBandBgSVG(hp) {
+      var fallen = hp === 0;
+      var html = '<svg class="band-bg" viewBox="0 0 500 75" aria-hidden="true" preserveAspectRatio="none">';
+      [100, 200, 300, 400].forEach(function (x) {
+        html += '<line x1="' + x + '" y1="0" x2="' + x + '" y2="75" stroke="rgba(255,255,255,.13)" stroke-width="2"/>';
+      });
+      [50, 150, 250, 350, 450].forEach(function (cx) {
+        html += '<polyline points="' + (cx - 15) + ",54 " + cx + ",40 " + (cx + 15) + ',54" fill="none" stroke="' +
+          (fallen ? "rgba(255,255,255,.25)" : "rgba(147,197,253,.45)") + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>';
+      });
+      html += '<line x1="0" y1="4" x2="500" y2="4" stroke="' + (fallen ? "#8a919c" : "#4da3ff") + '" stroke-width="5" stroke-dasharray="15 9"/></svg>';
+      return html;
+    }
+    /* HP as one bar divided into 5 sections by 4 vertical lines. */
+    var lastHealAnimKey = null;
+    function hpBarHTML(hp, healIndex, healKey, large) {
+      var fill = hp <= 1 ? "#e04a3a" : hp <= 2 ? "#e07b2a" : "#2fbf71";
+      var healing = healIndex != null && healIndex === hp - 1;
+      var animate = healing && healKey !== lastHealAnimKey;
+      if (healing && healKey != null) lastHealAnimKey = healKey;
+      var sectionPct = 100 / CASTLE_MAX_HP;
+      var baseHp = healing ? hp - 1 : hp;
+      var grad = "linear-gradient(180deg," + fill + " 0%," + fill + " 55%,rgba(0,0,0,.25) 130%)";
+      var html = '<span class="hpbar' + (large ? " large" : "") + '" role="img" aria-label="耐久値 ' + hp + "/" + CASTLE_MAX_HP + '">' +
+        '<span class="hpbar-label" aria-hidden="true">耐久値</span>' +
+        '<span class="hpbar-track' + (animate ? " hp-heal-glow" : "") + '" aria-hidden="true">';
+      if (baseHp > 0) {
+        html += '<span class="hpbar-fill" style="width:' + baseHp * sectionPct + "%;background:" + grad + '"></span>';
+      }
+      if (healing) {
+        html += '<span class="hpbar-heal' + (animate ? " hp-heal-fill" : "") + '" style="left:' + (hp - 1) * sectionPct +
+          "%;width:" + sectionPct + "%;background:" + grad + '"></span>';
+      }
+      for (var i = 0; i < CASTLE_MAX_HP - 1; i++) {
+        html += '<span class="hpbar-divider" style="left:' + (i + 1) * sectionPct + '%"></span>';
+      }
+      html += '</span><span class="hpbar-label" aria-hidden="true">' + hp + "/" + CASTLE_MAX_HP + "</span></span>";
+      return html;
+    }
+
+    /* ---------- app state + localStorage persistence ---------- */
+    var STORAGE_KEY = "castle-defense-public-v1";
+    var UNLOCK_REQUIRES = { beginner: "tutorial", intermediate: "beginner", advanced: "intermediate", endless: "advanced" };
+    var NEXT_STAGE = { beginner: "intermediate", intermediate: "advanced", advanced: "endless" };
+
+    var S = {
+      view: "home",
+      game: initialState(Math.random, "endless"),
+      snapshots: [],
+      soundOn: true,
+      best: { waves: 0, defeated: 0 },
+      selectedId: null,
+      selectedHand: null,
+      message: "出現ラインに敵が現れました。手持ちの駒をタップして置いて、防衛ラインを守ってね",
+      waveClear: null,
+      enemyPhase: false,
+      confirmReset: false,
+      cleared: { tutorial: false, beginner: false, intermediate: false, advanced: false },
+      stageGames: {},
+      stageClear: null,
+      healAnim: null,
+      shakeKey: 0,
+      saveFailed: false,
+    };
+    var phaseToken = 0;
+    var confirmTimer = null;
+    var audioCtx = null;
+    var saveTimer = null;
+
+    function validGame(g) {
+      return !!g && Array.isArray(g.pieces) && Array.isArray(g.hand) &&
+        Array.isArray(g.spawnQueue) && typeof g.castleHp === "number" && typeof g.wave === "number";
+    }
+    function stripCastle(g) {
+      /* Normalise older saves: spawnLine used to be a single object (or
+         null); it is now a list so two enemies can be previewed at once.
+         The storage key and payload version stay the same. */
+      var base = Object.assign({}, g, {
+        pieces: g.pieces.filter(function (p) { return p.type !== "castle"; }).map(function (p) {
+          return p.boss && p.bossHp == null ? Object.assign({}, p, { bossHp: BOSS_MAX_HP }) : p;
+        }),
+        spawnQueue: g.spawnQueue.map(function (e) {
+          return e.boss && e.bossHp == null ? Object.assign({}, e, { bossHp: BOSS_MAX_HP }) : e;
+        }),
+        chainUsed: g.chainUsed || 0,
+        chainLeft: g.chainLeft || 0,
+        chainLastPieceId: g.chainLastPieceId || null,
+        spawnGroupCount: g.spawnGroupCount || 0,
+      });
+      if (base.spawnLine !== undefined) {
+        return Object.assign({}, base, {
+          spawnLine: spawnLineList(base).map(function (e) {
+            return e.boss && e.bossHp == null ? Object.assign({}, e, { bossHp: BOSS_MAX_HP }) : e;
+          }),
+        });
+      }
+      var head = base.spawnQueue[0];
+      if (head && base.spawnCooldown === 0) {
+        return Object.assign({}, base, {
+          spawnLine: [head], spawnQueue: base.spawnQueue.slice(1),
+          spawnCooldown: 0,
+        });
+      }
+      return Object.assign({}, base, { spawnLine: [], spawnCooldown: 0 });
+    }
+    function loadSave() {
+      var raw = null;
+      try { raw = window.localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
+      if (!raw) return;
+      try {
+        var payload = JSON.parse(raw);
+        S.soundOn = payload.soundOn != null ? payload.soundOn : true;
+        S.best = payload.best || { waves: 0, defeated: 0 };
+        if (payload.version === 7) {
+          S.cleared = {
+            tutorial: !!(payload.cleared && payload.cleared.tutorial),
+            beginner: !!(payload.cleared && payload.cleared.beginner),
+            intermediate: !!(payload.cleared && payload.cleared.intermediate),
+            advanced: !!(payload.cleared && payload.cleared.advanced),
+          };
+          var games = {};
+          STAGES.forEach(function (st) {
+            var entry = payload.stageGames && payload.stageGames[st.id];
+            if (entry && validGame(entry.game)) {
+              games[st.id] = {
+                game: stripCastle(entry.game),
+                snapshots: Array.isArray(entry.snapshots) ? entry.snapshots.map(stripCastle) : [],
+              };
+            }
+          });
+          S.stageGames = games;
+        }
+      } catch (e) {
+        /* Corrupt save: start fresh from the home screen. */
+      }
+    }
+    function scheduleSave() {
+      if (S.enemyPhase) return;
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(function () {
+        var games = Object.assign({}, S.stageGames);
+        if (S.view !== "home" && S.view !== "tutorial") {
+          games[S.view] = (S.game.stageCleared || S.game.gameOver)
+            ? null
+            : { game: S.game, snapshots: S.snapshots.slice(-80) };
+        }
+        var payload = {
+          version: 7, soundOn: S.soundOn, best: S.best,
+          cleared: S.cleared, stageGames: games,
+        };
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          if (S.saveFailed) { S.saveFailed = false; renderSaveToast(); }
+        } catch (e) {
+          S.saveFailed = true;
+          renderSaveToast();
+        }
+      }, 250);
+    }
+    function renderSaveToast() {
+      $("save-toast").hidden = !S.saveFailed;
+    }
+    function updateBest() {
+      if (S.view !== "endless") return;
+      var wavesCleared = S.game.wave - 1;
+      if (wavesCleared > S.best.waves || S.game.defeated > S.best.defeated) {
+        S.best = {
+          waves: Math.max(S.best.waves, wavesCleared),
+          defeated: Math.max(S.best.defeated, S.game.defeated),
+        };
+      }
+    }
+    function knock(freq, gain, crack) {
+      crack = crack || 0;
+      if (!S.soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        var ctx = audioCtx;
+        if (ctx.state === "suspended") ctx.resume();
+        var t = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq * 0.55), t + 0.09);
+        g.gain.setValueAtTime(gain, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(t); osc.stop(t + 0.12);
+        if (crack > 0) {
+          var len = Math.floor(ctx.sampleRate * 0.05);
+          var buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+          var data = buffer.getChannelData(0);
+          for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+          var src = ctx.createBufferSource();
+          src.buffer = buffer;
+          var filter = ctx.createBiquadFilter();
+          filter.type = "lowpass"; filter.frequency.value = 900;
+          var ng = ctx.createGain();
+          ng.gain.setValueAtTime(crack, t);
+          ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+          src.connect(filter); filter.connect(ng); ng.connect(ctx.destination);
+          src.start(t);
+        }
+      } catch (e) { /* Sound is optional decoration. */ }
+    }
+
+    /* ---------- board unit (shared by game + tutorial) ---------- */
+    function buildBoardUnit(root, uid, context) {
+      var cellsHtml = "";
+      for (var r = 0; r < 5; r++) {
+        for (var c = 0; c < 5; c++) {
+          var light = (r + c) % 2 === 0;
+          cellsHtml += '<button type="button" class="cell" data-action="cell" data-context="' + context +
+            '" data-r="' + r + '" data-c="' + c + '" style="left:' + c * 20 + "%;top:" + r * 20 +
+            "%;background:" + (light ? "#e8dfc8" : "#71879c") + '">';
+          if (c === 0) cellsHtml += '<span class="coord coord-row" style="color:' + (light ? "#71879c" : "#e8dfc8") + '">' + (5 - r) + "</span>";
+          if (r === 4) cellsHtml += '<span class="coord coord-col" style="color:' + (light ? "#71879c" : "#e8dfc8") + '">' + "abcde".charAt(c) + "</span>";
+          cellsHtml += "</button>";
+        }
+      }
+      root.innerHTML =
+        '<button type="button" class="band spawn-band" data-action="spawn" data-context="' + context + '"></button>' +
+        '<div class="board-square">' + cellsHtml +
+          '<div class="boss-column" hidden></div>' +
+          '<div class="pieces-layer"></div>' +
+          '<div class="hints-layer"></div>' +
+          '<div class="guide-layer-wrap"></div>' +
+        "</div>" +
+        '<button type="button" class="band defense-band" data-action="defense" data-context="' + context + '"></button>' +
+        '<div class="arrows-wrap"></div>';
+      var unit = {
+        root: root, uid: uid, context: context,
+        spawnBand: root.querySelector(".spawn-band"),
+        square: root.querySelector(".board-square"),
+        cells: Array.prototype.slice.call(root.querySelectorAll(".cell")),
+        bossColumn: root.querySelector(".boss-column"),
+        piecesLayer: root.querySelector(".pieces-layer"),
+        hintsLayer: root.querySelector(".hints-layer"),
+        guideLayer: root.querySelector(".guide-layer-wrap"),
+        defenseBand: root.querySelector(".defense-band"),
+        arrowsWrap: root.querySelector(".arrows-wrap"),
+        pieceEls: {},
+        lastSpawnKey: null,
+        lastShakeKey: 0,
+      };
+      return unit;
+    }
+    function resetBoardUnit(unit) {
+      unit.piecesLayer.innerHTML = "";
+      unit.pieceEls = {};
+      unit.lastSpawnKey = null;
+    }
+    function updateBoardUnit(unit, opts) {
+      var game = opts.game;
+      var telegraph = opts.telegraph || [];
+      var selected = opts.selected || null;
+      var selectedMoves = opts.selectedMoves || [];
+      var highlightCells = opts.highlightCells || [];
+
+      /* spawn band (one enemy, or two entering at the same time) */
+      var lineList = spawnLineList(game);
+      var queued = opts.queuedCount;
+      var blockedCols = opts.spawnBlockedColumns || [];
+      function isBlocked(entry) { return blockedCols.indexOf(entry.column) >= 0; }
+      var bossEntry = null, bonusEntry = null;
+      lineList.forEach(function (e) {
+        if (e.boss) bossEntry = e;
+        if (e.bonus) bonusEntry = e;
+      });
+      var spawnKey = lineList.length
+        ? lineList.map(function (e) {
+            return e.type + "|" + e.column + "|" +
+              (e.boss ? "boss" + (e.countdown || 1) : e.bonus ? "bonus" : "") +
+              "|" + (isBlocked(e) ? "b" : "");
+          }).join(";")
+        : "none|" + queued;
+      var spawnPop = spawnKey !== unit.lastSpawnKey;
+      unit.lastSpawnKey = spawnKey;
+      unit.spawnBand.style.background = bossEntry
+        ? "linear-gradient(180deg,#5c0f1a 0%,#8a1a28 100%)"
+        : bonusEntry
+          ? "linear-gradient(180deg,#6b4e00 0%,#97700a 100%)"
+          : "linear-gradient(180deg,#3d2a2e 0%,#5a3a3e 100%)";
+      unit.spawnBand.setAttribute("aria-label", bossEntry
+        ? "出現ライン：耐久" + bossHpOf(bossEntry) + "のボス" + PIECE_NAMES[bossEntry.type] + "が左から" + (bossEntry.column + 1) + "列目で予告中。攻撃が3回当たると倒せます。" + ((bossEntry.countdown || 1) > 1 ? "あと" + bossEntry.countdown + "手で入ってきます" : isBlocked(bossEntry) ? "入るマスが塞がっていて待っています" : "この手のあと入ってきます")
+        : bonusEntry
+          ? "出現ライン：ボーナス敵の金将が左から" + (bonusEntry.column + 1) + "列目で" + (isBlocked(bonusEntry) ? "入るマスが塞がっていて待っています" : "この手のあと一番上の列へ入ってきます") + "。取れば手持ちに加わり、通しても耐久値は減りません"
+          : lineList.length
+            ? "出現ライン：" + lineList.map(function (e) {
+                return "敵の" + PIECE_NAMES[e.type] + "が左から" + (e.column + 1) + "列目";
+              }).join("と") + (lineList.length > 1 ? "に同時に" : "に") +
+              (blockedCols.length ? "、入るマスが塞がっている敵はライン上で待っています" : "この手のあと一番上の列へ入ってきます")
+          : queued > 0 ? "出現ライン：次の敵はこの手のあとライン上に現れます"
+          : "出現ライン：このwaveの敵は全部出ました");
+      var spawnHtml = spawnBandBgSVG();
+      if (!lineList.some(function (e) { return e.column === 0; })) {
+        spawnHtml += '<span class="band-label" style="left:1%;top:6%;background:#b03024" aria-hidden="true">出現ライン</span>';
+      }
+      if (queued > 0 && !lineList.some(function (e) { return e.column >= 3; })) {
+        spawnHtml += '<span class="band-label" style="right:1%;top:6%;background:rgba(0,0,0,.35);color:rgba(255,255,255,.9)" aria-hidden="true">' +
+          (lineList.length ? "このあと" + queued + "体" : "あと" + queued + "体") + "</span>";
+      }
+      if (lineList.length) {
+        lineList.forEach(function (entry) {
+          var blocked = isBlocked(entry);
+          var tagText = entry.boss
+            ? (entry.countdown || 1) > 1 ? "ボス あと" + entry.countdown + "手" : blocked ? "ボス 待機中" : "ボス 次に入る！"
+            : entry.bonus
+              ? blocked ? "待機中" : "ボーナス！"
+              : blocked ? "待機中" : "次に出現";
+          var tagBg = entry.boss || entry.bonus ? "#ffd94d" : blocked ? "#b97a1e" : "#b03024";
+          var tagColor = entry.boss ? "#5a1a00" : entry.bonus ? "#5a4300" : "#fff";
+          spawnHtml += '<span class="spawn-piece" style="left:' + entry.column * 20 + '%" aria-hidden="true">' +
+            '<span class="spawn-piece-inner' + (spawnPop ? " spawn-pop" : "") + (entry.boss || entry.bonus ? " ring-pulse" : "") +
+            '" style="height:' + (entry.boss ? "118%" : entry.bonus ? "98%" : "94%") + ";max-width:" + (entry.boss ? "118%" : entry.bonus ? "98%" : "94%") +
+            (blocked ? ";opacity:.55" : "") + '">' + pieceTileSVG("black", entry.type, entry.boss, entry.bonus) + "</span>" +
+            (entry.boss ? bossHpBadgeHTML(bossHpOf(entry)) : "") +
+            '<span class="spawn-tag" style="background:' + tagBg + ";color:" + tagColor +
+            ";font-size:" + (entry.boss ? "3.8cqw" : entry.bonus ? "3.6cqw" : "3.2cqw") + '">' + tagText + "</span></span>";
+        });
+      } else {
+        spawnHtml += '<span class="spawn-empty" aria-hidden="true">' +
+          (queued > 0 ? "次の敵はこの手のあと現れます" : "敵は全部出ました") + "</span>";
+      }
+      unit.spawnBand.innerHTML = spawnHtml;
+
+      /* boss column */
+      if (bossEntry) {
+        unit.bossColumn.hidden = false;
+        unit.bossColumn.style.left = bossEntry.column * 20 + "%";
+      } else {
+        unit.bossColumn.hidden = true;
+      }
+
+      /* cells */
+      unit.cells.forEach(function (cell) {
+        var r = Number(cell.getAttribute("data-r"));
+        var c = Number(cell.getAttribute("data-c"));
+        var piece = null;
+        game.pieces.forEach(function (p) { if (p.r === r && p.c === c) piece = p; });
+        var isLast = game.lastMove &&
+          ((game.lastMove.fromR === r && game.lastMove.fromC === c) ||
+           (game.lastMove.toR === r && game.lastMove.toC === c));
+        var isSelected = selected && selected.r === r && selected.c === c;
+        var isHighlighted = highlightCells.some(function (h) { return h.r === r && h.c === c && h.label !== null; });
+        var hint = null;
+        selectedMoves.forEach(function (m) { if (m.toR === r && m.toC === c) hint = m; });
+        cell.style.boxShadow = isSelected
+          ? "inset 0 0 0 3px #ffd94d"
+          : isLast ? "inset 0 0 0 100px rgba(255,196,64,.35)" : "";
+        var label = squareName(r, c) + (r >= 3 ? "（置ける範囲）" : "") +
+          (piece ? " " + (piece.bonus ? "ボーナス敵の" : piece.boss ? "ボス" : piece.color === "white" ? "あなたの" : "敵の") + PIECE_NAMES[piece.type] +
+            (piece.boss ? "（残り耐久" + bossHpOf(piece) + "）" : "") : " 空きマス") +
+          (piece && game.chainLeft > 0 && game.chainLastPieceId === piece.id ? "（連続中は同じ駒を動かせません）" : "") +
+          (hint && hint.kind === "drop" && hint.pieceType ? " " + PIECE_NAMES[hint.pieceType] + "を置けます" : "") +
+          (hint && hint.kind === "capture"
+            ? hint.boss && hint.bossHp > 1 ? " ボスに攻撃できます（残り耐久" + hint.bossHp + "）" : " 敵を取れます"
+            : "") +
+          (piece && telegraph.some(function (t) { return t.pieceId === piece.id && t.kind === "castleHit" && !t.bonus; }) ? " 次に防衛ラインを越えます" : "") +
+          (piece && piece.bonus && telegraph.some(function (t) { return t.pieceId === piece.id && t.kind === "castleHit"; }) ? " 次に防衛ラインを越えますが耐久値は減りません" : "") +
+          (isHighlighted ? " ここをタップ" : "");
+        cell.setAttribute("aria-label", label);
+      });
+
+      /* pieces (keyed, so movement transitions animate) */
+      var seen = {};
+      game.pieces.forEach(function (piece) {
+        if (piece.type === "castle") return;
+        seen[piece.id] = true;
+        var el = unit.pieceEls[piece.id];
+        var tileKey = piece.color + "|" + piece.type + "|" +
+          (piece.boss ? "boss" + bossHpOf(piece) : "") + "|" + (piece.bonus ? "bonus" : "");
+        if (!el) {
+          el = document.createElement("div");
+          el.className = "piece-wrap" + (piece.color === "black" ? " spawn-pop" : "");
+          el.setAttribute("aria-hidden", "true");
+          unit.piecesLayer.appendChild(el);
+          unit.pieceEls[piece.id] = el;
+        }
+        if (el.getAttribute("data-tile-key") !== tileKey) {
+          el.setAttribute("data-tile-key", tileKey);
+          el.innerHTML = pieceTileSVG(piece.color, piece.type, piece.boss, piece.bonus) +
+            (piece.boss ? bossHpBadgeHTML(bossHpOf(piece)) : "");
+        }
+        el.style.left = piece.c * 20 + "%";
+        el.style.top = piece.r * 20 + "%";
+        var chainLocked = !!(game.chainLastPieceId && game.chainLastPieceId === piece.id &&
+          (game.chainLeft > 0 || piece.color === "white"));
+        el.classList.toggle("chain-locked", chainLocked);
+      });
+      Object.keys(unit.pieceEls).forEach(function (id) {
+        if (!seen[id]) {
+          unit.pieceEls[id].remove();
+          delete unit.pieceEls[id];
+        }
+      });
+
+      /* move / drop hints: same small dot for both */
+      var hintsHtml = "";
+      selectedMoves.forEach(function (m) {
+        hintsHtml += '<div class="overlay-cell hint-layer" style="left:' + m.toC * 20 + "%;top:" + m.toR * 20 + '%" aria-hidden="true">';
+        if (m.kind === "move" || m.kind === "drop") {
+          hintsHtml += '<span class="hint-dot"></span>';
+        } else if (m.kind === "capture") {
+          var bossAttack = m.boss && m.bossHp > 1;
+          hintsHtml += '<span class="capture-ring ring-pulse' + (bossAttack ? " boss-attack" : "") +
+            '"></span><span class="capture-tag' + (bossAttack ? " boss-attack" : "") + '">' +
+            (bossAttack ? "攻撃！" : "取る！") + "</span>";
+        }
+        hintsHtml += "</div>";
+      });
+      unit.hintsLayer.innerHTML = hintsHtml;
+
+      /* tutorial guide rings + danger marks (red ⚠️ only) */
+      var guideHtml = "";
+      highlightCells.forEach(function (h) {
+        guideHtml += '<div class="overlay-cell guide-layer" style="left:' + h.c * 20 + "%;top:" + h.r * 20 + '%" aria-hidden="true">' +
+          '<span class="guide-ring ring-pulse"></span>' +
+          (h.label !== null ? '<span class="guide-tag">タップ</span>' : "") + "</div>";
+      });
+      telegraph.filter(function (s) { return s.kind === "castleHit" && !s.bonus; }).forEach(function (step) {
+        guideHtml += '<span class="danger-mark ring-pulse" style="left:' + (step.fromC * 20 + 13.5) +
+          "%;top:" + (step.fromR * 20 + 0.5) + '%" aria-hidden="true">' + dangerMarkSVG() + "</span>";
+      });
+      unit.guideLayer.innerHTML = guideHtml;
+
+      /* defence band (no HP bar here; durability lives in the tray) */
+      unit.defenseBand.className = "band defense-band" + (opts.highlightDefense ? " defense-highlight" : "");
+      unit.defenseBand.style.background = game.castleHp === 0
+        ? "linear-gradient(180deg,#4a4f57 0%,#33373e 100%)"
+        : "linear-gradient(180deg,#3a4a5c 0%,#2a3542 100%)";
+      unit.defenseBand.setAttribute("aria-label",
+        "防衛ライン。敵が盤面の下へ抜けてラインを越えるたび耐久値が1減少し、waveをクリアするごとに1回復します。耐久値は手持ち部分で確認できます");
+      var shake = opts.shakeKey && opts.shakeKey !== unit.lastShakeKey;
+      if (opts.shakeKey) unit.lastShakeKey = opts.shakeKey;
+      unit.defenseBand.innerHTML =
+        '<span class="shake-wrap' + (shake ? " castle-shake" : "") + '">' + defenseBandBgSVG(game.castleHp) + "</span>" +
+        '<span class="band-label" style="left:1%;top:50%;transform:translateY(-50%);background:#2563eb" aria-hidden="true">防衛ライン</span>' +
+        (game.castleHp === 0
+          ? '<span class="band-label" style="right:1%;top:50%;transform:translateY(-50%);background:rgba(0,0,0,.35);color:rgba(255,255,255,.9)" aria-hidden="true">倒れた</span>'
+          : "");
+
+      /* telegraph arrows */
+      if (telegraph.length === 0) {
+        unit.arrowsWrap.innerHTML = "";
+      } else {
+        var markerId = "enemy-arrow-" + unit.uid;
+        var svg = '<svg class="arrows" viewBox="0 0 500 650" aria-hidden="true"><defs>' +
+          '<marker id="' + markerId + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">' +
+          '<path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>';
+        telegraph.forEach(function (step) {
+          var x1 = step.fromC * 100 + 50;
+          var y1 = 75 + step.fromR * 100 + 50;
+          var x2 = step.toC * 100 + 50;
+          var y2 = step.toR > 4 ? 75 + 512 : 75 + step.toR * 100 + 50;
+          var dx = x2 - x1, dy = y2 - y1;
+          var len = Math.hypot(dx, dy) || 1;
+          var ux = dx / len, uy = dy / len;
+          var startOff = Math.min(30, len * 0.32);
+          var endOff = Math.min(36, len * 0.32);
+          var plain = step.kind === "move" || (step.kind === "enter" && !step.capturedId);
+          var color = step.kind === "castleHit" ? "#d63026"
+            : step.kind === "capture" || (step.kind === "enter" && step.capturedId) ? "#e07b2a"
+            : step.kind === "enter" ? "rgba(214,48,38,.8)" : "rgba(214,48,38,.55)";
+          svg += '<g><circle cx="' + x2 + '" cy="' + Math.min(y2, 75 + 492) + '" r="34" fill="none" stroke="' + color +
+            '" stroke-width="' + (plain ? 4 : 6) + '"' + (plain ? ' stroke-dasharray="8 7"' : "") + ' opacity="0.85"/>' +
+            '<line x1="' + (x1 + ux * startOff) + '" y1="' + (y1 + uy * startOff) +
+            '" x2="' + (x2 - ux * endOff) + '" y2="' + (y2 - uy * endOff) +
+            '" stroke="' + color + '" stroke-width="' + (plain ? 7 : 10) +
+            '" stroke-linecap="round" marker-end="url(#' + markerId + ')" opacity="0.9"/></g>';
+        });
+        svg += "</svg>";
+        unit.arrowsWrap.innerHTML = svg;
+      }
+    }
+
+    /* ---------- hand tray ---------- */
+    function trayHTML(opts) {
+      var counts = HAND_ORDER.map(function (type) {
+        return { type: type, count: opts.hand.filter(function (t) { return t === type; }).length };
+      });
+      var hasHand = opts.hand.length > 0;
+      var status;
+      if (opts.selectedHand) {
+        status = '<span class="tray-status green">' + PIECE_NAMES[opts.selectedHand] + "を選択中 ↑ 置くマスをタップ</span>";
+      } else if (opts.chainText) {
+        status = '<span class="tray-status chain">' + opts.chainText + "</span>";
+      } else if (opts.active && hasHand) {
+        status = '<span class="tray-status green tap-badge">手持ちをタップして配置</span>';
+      } else if (opts.active) {
+        status = '<span class="tray-status plain">手持ちなし：駒を動かすかパスしよう</span>';
+      } else {
+        status = '<span class="tray-status plain">手持ち</span>';
+      }
+      var html = '<section class="tray' + (opts.highlightTray ? " highlight" : "") + '" aria-label="あなたの手持ち">' +
+        '<div class="tray-head">' +
+          '<span class="tray-name' + (opts.active ? "" : " dim") + '">' + (opts.active ? "▶ " : "") + "あなた</span>" +
+          '<span class="hp-chip">' + hpBarHTML(opts.castleHp, opts.healAnim ? opts.healAnim.index : null, opts.healAnim ? opts.healAnim.key : null, false) + "</span>" +
+          status +
+        "</div>" +
+        '<div class="hand-grid" role="group" aria-label="手持ちの駒 ' +
+          counts.map(function (c) { return PIECE_NAMES[c.type] + c.count + "枚"; }).join("、") +
+          '。タップすると置けるマスに印が出ます">';
+      counts.forEach(function (c) {
+        var isSelected = opts.selectedHand === c.type;
+        var cls = "hand-btn";
+        if (opts.highlightHand === c.type && !isSelected) cls += " guide";
+        if (isSelected) cls += " selected";
+        else if (opts.active && c.count > 0) cls += " available";
+        if (c.count === 0) cls += " empty";
+        html += '<button type="button" class="' + cls + '" data-action="hand" data-context="' + opts.context +
+          '" data-type="' + c.type + '" aria-pressed="' + isSelected + '"' +
+          ' aria-label="手持ちの' + PIECE_NAMES[c.type] + "（" + c.count + "枚）" + (c.count > 0 ? "をタップして配置" : "") + '"' +
+          (opts.handDisabled || c.count === 0 ? " disabled" : "") + ">" +
+          '<span class="hand-tile">' + pieceTileSVG("white", c.type, false) + "</span>" +
+          '<span class="hand-count">' + PIECE_NAMES[c.type] + " ×" + c.count + "</span>" +
+          '<span class="hand-sub">' + (c.count === 0 ? "なし" : isSelected ? "選択中" : opts.active ? "タップで置く" : "手持ち") + "</span>" +
+          "</button>";
+      });
+      html += "</div></section>";
+      return html;
+    }
+
+    /* ---------- views ---------- */
+    var boardGame = null;
+    var boardTutorial = null;
+    function showView(view) {
+      S.view = view;
+      $("view-home").hidden = view !== "home";
+      $("view-game").hidden = !(view !== "home" && view !== "tutorial");
+      $("view-tutorial").hidden = view !== "tutorial";
+    }
+    function isUnlocked(stage) { return !!S.cleared[UNLOCK_REQUIRES[stage]]; }
+    function currentStage() {
+      return S.view !== "home" && S.view !== "tutorial" ? S.view : "endless";
+    }
+    function canAct() { return !S.enemyPhase && !S.game.gameOver; }
+
+    function renderHome() {
+      function requireName(stage) {
+        return UNLOCK_REQUIRES[stage] === "tutorial"
+          ? "チュートリアル"
+          : stageConfig(UNLOCK_REQUIRES[stage]).name;
+      }
+      var html =
+        '<div class="home-head"><h1>将棋ディフェンス</h1>' +
+        '<button type="button" class="pill ml-auto" data-action="toggle-sound" aria-pressed="' + S.soundOn +
+          '" aria-label="' + (S.soundOn ? "音をオフにする" : "音をオンにする") + '">音' + (S.soundOn ? "オン" : "オフ") + "</button>" +
+        '<button type="button" class="pill" data-action="show-pieces">駒の種類</button></div>' +
+        '<p class="home-sub">ステージを選んでね。前のステージをクリアすると、次のステージが解放されるよ</p>' +
+        '<button type="button" class="tutorial-card" data-action="tutorial" aria-label="チュートリアル' +
+          (S.cleared.tutorial ? "（クリア済み）" : "") + '。実践形式で8ステップ練習します">' +
+          '<span class="t-row"><span class="t-name">チュートリアル</span>' +
+          (S.cleared.tutorial
+            ? '<span class="badge badge-white">クリア済み ✓</span>'
+            : '<span class="badge badge-yellow tap-badge">まずはここから！</span>') +
+          "</span>" +
+          '<span class="t-desc">実際に駒を動かしながら覚える実践練習（8ステップ）</span>' +
+          '<span class="t-cta">' + (S.cleared.tutorial ? "もう一度練習する →" : "クリア（スキップでも可）すると初級が解放されるよ →") + "</span>" +
+        "</button>" +
+        '<div class="stage-list">';
+      STAGES.forEach(function (stage) {
+        var unlocked = isUnlocked(stage.id);
+        var isClearedStage = stage.id !== "endless" && S.cleared[stage.id];
+        var savedStage = S.stageGames[stage.id];
+        var inProgress = unlocked && savedStage && !savedStage.game.gameOver &&
+          !savedStage.game.stageCleared && savedStage.game.turnCount > 0;
+        var aria = unlocked
+          ? stage.name + "。" + stage.description + (isClearedStage ? "。クリア済み" : "") +
+            (inProgress ? "。wave" + savedStage.game.wave + "から続き" : "")
+          : stage.name + "はロック中。" + requireName(stage.id) + "をクリアすると解放されます";
+        html += '<button type="button" class="stage-card' + (unlocked ? "" : " locked") +
+          '" data-action="stage" data-stage="' + stage.id + '"' + (unlocked ? "" : " disabled") +
+          ' aria-label="' + esc(aria) + '">' +
+          '<span class="stage-main"><span class="stage-row">' +
+          '<span class="stage-name">' + stage.name + "</span>" +
+          (stage.targetWave
+            ? '<span class="tag tag-accent">wave' + stage.targetWave + "まで</span>"
+            : '<span class="tag tag-purple">無限</span>') +
+          (isClearedStage ? '<span class="tag tag-green">クリア済み ✓</span>' : "") +
+          (inProgress ? '<span class="tag tag-blue">つづき wave' + savedStage.game.wave + "</span>" : "") +
+          "</span>" +
+          '<span class="stage-desc">' + esc(unlocked
+            ? stage.id === "endless" && S.best.waves > 0
+              ? stage.description + "（ベスト wave" + S.best.waves + "・" + S.best.defeated + "体）"
+              : stage.description
+            : requireName(stage.id) + "をクリアすると解放") + "</span></span>" +
+          (unlocked
+            ? '<span class="stage-arrow" aria-hidden="true">→</span>'
+            : '<span class="stage-lock">' + lockIconSVG(false) + "</span>") +
+          "</button>";
+      });
+      html += "</div>";
+      if (S.saveFailed) html += '<p class="save-failed">保存に失敗しました（このまま遊べます）</p>';
+      html += '<p class="home-note">解放状態・ベスト記録・途中経過は、この端末のブラウザに保存されます</p>';
+      $("home-inner").innerHTML = html;
+    }
+
+    function gameDerived() {
+      var act = canAct();
+      var playerMoves = act ? legalPlayerMoves(S.game) : [];
+      var selected = null;
+      S.game.pieces.forEach(function (p) { if (p.id === S.selectedId) selected = p; });
+      var selectedMoves = S.selectedHand
+        ? playerMoves.filter(function (m) { return m.kind === "drop" && m.pieceType === S.selectedHand; })
+        : selected
+          ? playerMoves.filter(function (m) { return m.pieceId === selected.id; })
+          : [];
+      var telegraph = act ? planEnemyMoves(S.game) : [];
+      var lineList = spawnLineList(S.game);
+      var bossEntry = null;
+      lineList.forEach(function (e) { if (e.boss) bossEntry = e; });
+      var bossCountdown = bossEntry && (bossEntry.countdown || 1) > 1
+        ? (bossEntry.countdown || 1) : null;
+      var spawnBlockedColumns = [];
+      if (act && bossCountdown === null) {
+        lineList.forEach(function (e) {
+          if (!telegraph.some(function (st) { return st.kind === "enter" && st.toC === e.column; })) {
+            spawnBlockedColumns.push(e.column);
+          }
+        });
+      }
+      return {
+        act: act, playerMoves: playerMoves, selected: selected,
+        selectedMoves: selectedMoves, telegraph: telegraph,
+        bossCountdown: bossCountdown, entryBlocked: spawnBlockedColumns.length > 0,
+        spawnBlockedColumns: spawnBlockedColumns,
+      };
+    }
+
+    function renderGame() {
+      var stage = currentStage();
+      var cfg = stageConfig(stage);
+      var d = gameDerived();
+      var game = S.game;
+      var progress = waveProgress(game);
+      var remaining = enemiesRemaining(game);
+      var wavesCleared = game.wave - 1;
+
+      $("game-head").innerHTML =
+        '<button type="button" class="pill" data-action="home"' + (S.enemyPhase ? " disabled" : "") + ">← ホーム</button>" +
+        '<span class="pill pill-green">' + cfg.name + "</span>" +
+        (!game.gameOver
+          ? (game.chainLeft > 0 && !S.enemyPhase
+            ? '<span class="pill pill-chain" aria-hidden="true">連続！あと1手</span>'
+            : '<span class="pill pill-turn' + (S.enemyPhase ? " enemy" : "") + '" aria-hidden="true">' +
+              (S.enemyPhase ? "敵の番" : "あなたの番") + "</span>")
+          : "") +
+        (stage === "endless"
+          ? '<span class="pill">ベスト wave' + S.best.waves + "・" + S.best.defeated + "体</span>"
+          : "") +
+        '<button type="button" class="pill ml-auto" data-action="toggle-sound" aria-pressed="' + S.soundOn +
+          '" aria-label="' + (S.soundOn ? "音をオフにする" : "音をオンにする") + '">音' + (S.soundOn ? "オン" : "オフ") + "</button>";
+
+      if (game.gameOver) {
+        $("status-band").innerHTML =
+          '<div class="gameover-cell banner-pop"><p class="gameover-title">防衛失敗</p>' +
+          '<p class="gameover-sub">wave' + wavesCleared + "までクリア・倒した敵" + game.defeated + "体" +
+          (stage === "endless" ? "（ベスト wave" + S.best.waves + "・" + S.best.defeated + "体）" : "") +
+          "</p></div>";
+      } else {
+        $("status-band").innerHTML =
+          '<div class="status-cell" role="img" aria-label="wave' + game.wave +
+            (cfg.targetWave ? "/" + cfg.targetWave : "") + '">' +
+            '<span class="status-label" aria-hidden="true">WAVE</span>' +
+            '<span class="status-big status-wave-num" aria-hidden="true">' + game.wave +
+            (cfg.targetWave ? '<span class="frac">/' + cfg.targetWave + "</span>" : "") + "</span></div>" +
+          '<div class="status-divider" aria-hidden="true"></div>' +
+          '<div class="status-cell wide" role="img" aria-label="倒した敵 ' + progress.defeated + "/" + progress.total +
+            "、残り敵 " + remaining + '体">' +
+            '<span class="status-label" style="letter-spacing:.2em" aria-hidden="true">倒した敵' +
+            '<span class="remain">残り' + remaining + "体</span></span>" +
+            '<span class="status-big" aria-hidden="true">' + progress.defeated +
+            '<span class="frac">/' + progress.total + "</span></span>" +
+            '<span class="progress-track" aria-hidden="true"><span class="progress-fill" style="width:' +
+            (progress.total > 0 ? (progress.defeated / progress.total) * 100 : 0) + '%"></span></span></div>';
+      }
+      $("sr-status").textContent = game.gameOver
+        ? "防衛失敗。wave" + wavesCleared + "までクリアして、敵を" + game.defeated + "体倒しました"
+        : S.enemyPhase ? "敵が進んでいます" : S.message;
+
+      updateBoardUnit(boardGame, {
+        game: game, telegraph: d.telegraph, selected: d.selected,
+        selectedMoves: d.selectedMoves, entryBlocked: d.entryBlocked,
+        spawnBlockedColumns: d.spawnBlockedColumns,
+        queuedCount: game.spawnQueue.length, shakeKey: S.shakeKey,
+      });
+      $("tray-game").innerHTML = trayHTML({
+        context: "game", castleHp: game.castleHp, hand: game.hand,
+        active: d.act, selectedHand: S.selectedHand, handDisabled: !d.act,
+        healAnim: S.healAnim,
+        chainText: game.chainLeft > 0 && d.act
+          ? "連続！別の駒でもう1手" + ((game.chainUsed || 0) < 2 ? "（取れば+1手）" : "（最後の1手）")
+          : null,
+      });
+      $("game-btns").innerHTML =
+        '<button type="button" class="btn" data-action="pass"' + (d.act ? "" : " disabled") + ">" +
+          (game.chainLeft > 0 ? "パス（連続終了）" : "パス") + "</button>" +
+        '<button type="button" class="btn" data-action="undo"' +
+          (S.enemyPhase || S.snapshots.length === 0 ? " disabled" : "") + ">待った</button>" +
+        '<button type="button" class="btn' + (S.confirmReset || game.gameOver ? " btn-accent" : "") +
+          '" data-action="new-game"' + (S.enemyPhase ? " disabled" : "") + ">" +
+          (game.gameOver ? "もう一度" : S.confirmReset ? "本当に最初から？" : "最初から") + "</button>" +
+        '<button type="button" class="btn" data-action="show-pieces">駒の種類</button>';
+      renderStageVeil();
+    }
+
+    function renderWaveVeil() {
+      var veil = $("wave-veil");
+      var wc = S.waveClear;
+      if (!wc) { veil.hidden = true; veil.innerHTML = ""; return; }
+      veil.hidden = false;
+      veil.style.opacity = wc.leaving ? "0" : "";
+      veil.setAttribute("aria-label",
+        "wave" + wc.cleared + " クリア！盤面の駒は全て手持ちに戻ります。" +
+        (wc.healed > 0 ? "耐久値が1回復して" + wc.hpAfter + "になりました。" : "耐久値は満タンです。") +
+        (wc.stageCleared ? "ステージクリアです。" : "次はwave" + wc.next + "です"));
+      if (veil.getAttribute("data-key") !== String(wc.cleared) + "-" + wc.hpAfter + "-" + (wc.stageCleared ? "s" : "n")) {
+        veil.setAttribute("data-key", String(wc.cleared) + "-" + wc.hpAfter + "-" + (wc.stageCleared ? "s" : "n"));
+        veil.className = "veil wave-veil wave-clear-veil";
+        veil.innerHTML =
+          '<p class="veil-title wave-clear-text" aria-hidden="true">wave' + wc.cleared + " クリア！</p>" +
+          '<p class="veil-sub wave-clear-sub" aria-hidden="true">盤面の駒は全て手持ちに戻ります</p>' +
+          '<div class="veil-heal wave-clear-sub" aria-hidden="true">' +
+            '<span class="veil-heal-text">' + (wc.healed > 0 ? "耐久値が1回復！" : "耐久値は満タン") + "</span>" +
+            hpBarHTML(wc.hpAfter, wc.healed > 0 ? wc.hpAfter - 1 : null, "veil-" + wc.cleared + "-" + Date.now(), true) +
+          "</div>" +
+          (!wc.stageCleared
+            ? '<p class="veil-sub-dim wave-clear-sub" aria-hidden="true">次は wave' + wc.next + "</p>"
+            : "");
+      }
+    }
+    function renderStageVeil() {
+      var veil = $("stage-veil");
+      var sc = S.stageClear;
+      if (!sc) { veil.hidden = true; veil.innerHTML = ""; veil.removeAttribute("data-key"); return; }
+      var key = sc.stage + "-" + (sc.unlocked || "");
+      if (veil.getAttribute("data-key") === key && !veil.hidden) return;
+      veil.setAttribute("data-key", key);
+      veil.hidden = false;
+      veil.className = "veil stage-veil wave-clear-veil";
+      veil.setAttribute("aria-label",
+        stageConfig(sc.stage).name + "ステージクリア！" +
+        (sc.unlocked ? stageConfig(sc.unlocked).name + "が解放されました。" : ""));
+      veil.innerHTML =
+        '<p class="veil-title wave-clear-text">' + stageConfig(sc.stage).name + " クリア！</p>" +
+        '<p class="veil-sub wave-clear-sub">wave' + stageConfig(sc.stage).targetWave +
+          "まで守り切ったよ。敵を" + S.game.defeated + "体倒した！</p>" +
+        (sc.unlocked
+          ? '<p class="unlock-badge unlock-pop">' + lockIconSVG(true) +
+            stageConfig(sc.unlocked).name + "が解放された！</p>"
+          : "") +
+        '<div class="veil-btns wave-clear-sub">' +
+        (NEXT_STAGE[sc.stage]
+          ? '<button type="button" class="veil-btn veil-btn-green" data-action="next-stage" data-stage="' +
+            NEXT_STAGE[sc.stage] + '">' + stageConfig(NEXT_STAGE[sc.stage]).name + "へ進む</button>"
+          : "") +
+        '<button type="button" class="veil-btn veil-btn-white" data-action="home">ホームに戻る</button>' +
+        "</div>";
+    }
+
+    /* ---------- game actions ---------- */
+    async function doPlayerMove(move) {
+      if (!canAct()) return;
+      var token = ++phaseToken;
+      var wasChain = (S.game.chainLeft || 0) > 0;
+      S.snapshots = S.snapshots.concat([S.game]);
+      S.selectedId = null;
+      S.selectedHand = null;
+      var current = applyPlayerMove(S.game, move);
+      if (move.kind === "capture") {
+        var captured = null;
+        S.game.pieces.forEach(function (p) { if (p.id === move.capturedId) captured = p; });
+        knock(95, 0.045, 0.015);
+        S.message = captured && captured.boss && bossHpOf(captured) > 1
+          ? "ボスに攻撃！残り耐久" + (bossHpOf(captured) - 1) + "。攻撃した駒は元のマスに留まるよ"
+          : captured && captured.boss
+            ? "ボスを倒した！" + PIECE_NAMES[captured.type] + "が手持ちに加わった"
+          : captured && captured.bonus
+            ? "ボーナス敵の金将を取った！金将が手持ちに加わった"
+            : captured ? PIECE_NAMES[captured.type] + "を取った！手持ちに加わった"
+            : "敵を取った！手持ちに加わった";
+      } else if (move.kind === "drop") {
+        knock(120, 0.035);
+        S.message = move.pieceType ? PIECE_NAMES[move.pieceType] + "を置いた" : "駒を置いた";
+      } else if (move.kind === "pass") {
+        knock(180, 0.018);
+        S.message = "パスしました…";
+      } else {
+        knock(150, 0.03);
+        S.message = "駒を動かした";
+      }
+      S.game = current;
+      var waveClearReady = current.spawnQueue.length === 0 &&
+        spawnLineList(current).length === 0 && enemiesOnBoard(current).length === 0;
+      if (current.chainLeft > 0 && !waveClearReady) {
+        S.message += "。連続！敵が動く前に別の駒でもう1手動けるよ（同じ駒は連続で動かせない）" +
+          ((current.chainUsed || 0) < 2 ? "。取ればもう1手" : "。これが最後の1手");
+        setTimeout(function () { knock(260, 0.03); }, 160);
+        S.enemyPhase = false;
+        updateBest();
+        renderGame();
+        scheduleSave();
+        return;
+      }
+      if (wasChain && move.kind === "pass") {
+        S.message = "連続を終わらせてパスした。敵の番です";
+      } else if (wasChain && move.kind !== "capture") {
+        S.message += "。連続は終わって敵の番です";
+      }
+      S.enemyPhase = true;
+      renderGame();
+      await sleep(450);
+      if (phaseToken !== token) return;
+
+      var plan = planEnemyMoves(current);
+      var enterSteps = plan.filter(function (st) { return st.kind === "enter"; });
+      var castleHit = false;
+      var lostPiece = null;
+      for (var i = 0; i < plan.length; i++) {
+        var step = plan[i];
+        var before = current;
+        current = applyEnemyStep(current, step);
+        S.game = current;
+        if (step.kind === "castleHit" && step.bonus) {
+          knock(140, 0.02);
+          S.message = "金将を取り逃がした…耐久値は減らないよ";
+        } else if (step.kind === "castleHit") {
+          castleHit = true;
+          S.shakeKey = Date.now();
+          knock(58, 0.065, 0.05);
+          if (!current.gameOver) {
+            S.message = step.boss
+              ? "ボスが防衛ラインを越えた！耐久値が" + step.damage + "減ってあと" + current.castleHp
+              : "敵の" + PIECE_NAMES[step.type] + "が防衛ラインを越えた！耐久値はあと" + current.castleHp;
+          }
+        } else if (step.kind === "capture") {
+          var cap = null;
+          before.pieces.forEach(function (p) { if (p.id === step.capturedId) cap = p; });
+          lostPiece = cap ? PIECE_NAMES[cap.type] : "駒";
+          knock(85, 0.045, 0.02);
+          S.message = "敵の" + PIECE_NAMES[step.type] + "に" + lostPiece + "を取られた…";
+        } else if (step.kind === "enter") {
+          knock(105, 0.03);
+          if (step.capturedId) {
+            var cap2 = null;
+            before.pieces.forEach(function (p) { if (p.id === step.capturedId) cap2 = p; });
+            lostPiece = cap2 ? PIECE_NAMES[cap2.type] : "駒";
+            S.message = "出現ラインから入ってきた敵の" + PIECE_NAMES[step.type] + "に" + lostPiece + "を取られた…";
+          } else {
+            S.message = step.bonus
+              ? "ボーナス敵の金将が入ってきた！取れば手持ちに加わるよ"
+              : step.boss
+                ? step.type === "silver"
+                  ? "耐久3の銀将ボスが入ってきた！前・斜め前に1歩ずつ進んでくる。攻撃を3回当てて倒そう"
+                  : "耐久3のボス飛車が入ってきた！縦横に何マスでも飛んでくる。攻撃を3回当てて倒そう"
+                : enterSteps.length > 1
+                  ? "敵が" + enterSteps.length + "体同時に入ってきた（" +
+                    enterSteps.map(function (st) { return PIECE_NAMES[st.type]; }).join("と") + "）"
+                  : "出現ラインから敵の" + PIECE_NAMES[step.type] + "が入ってきた";
+          }
+        }
+        renderGame();
+        await sleep(430);
+        if (phaseToken !== token) return;
+        if (current.gameOver) break;
+      }
+
+      if (!current.gameOver) {
+        var fin = finishTurn(current);
+        if (fin.waveCleared) {
+          knock(160, 0.04);
+          setTimeout(function () { knock(220, 0.035); }, 140);
+          S.message = "wave" + current.wave + " クリア！";
+          S.waveClear = {
+            cleared: current.wave, next: fin.state.wave, leaving: false,
+            healed: fin.healed, hpAfter: fin.state.castleHp, stageCleared: fin.stageCleared,
+          };
+          renderWaveVeil();
+          renderGame();
+          await sleep(2100);
+          if (phaseToken !== token) return;
+          current = fin.state;
+          S.game = current;
+          if (fin.healed > 0) S.healAnim = { index: current.castleHp - 1, key: Date.now() };
+          if (S.waveClear) S.waveClear.leaving = true;
+          renderWaveVeil();
+          renderGame();
+          await sleep(380);
+          if (phaseToken !== token) return;
+          S.waveClear = null;
+          renderWaveVeil();
+          if (fin.stageCleared && S.view !== "home" && S.view !== "tutorial") {
+            var stage = S.view;
+            var next = NEXT_STAGE[stage] || null;
+            var alreadyCleared = stage === "endless" ? true : S.cleared[stage];
+            if (stage !== "endless") S.cleared[stage] = true;
+            S.stageGames[stage] = null;
+            S.stageClear = { stage: stage, unlocked: alreadyCleared ? null : next };
+            S.message = "ステージクリア！";
+          } else {
+            S.message = fin.healed > 0
+              ? "wave" + current.wave + "が来ます。駒は手持ちに戻り、耐久値が1回復しました。あなたの番です"
+              : "wave" + current.wave + "が来ます。盤面の駒は手持ちに戻りました。あなたの番です";
+          }
+        } else {
+          current = fin.state;
+          S.game = current;
+          if (castleHit) {
+            S.message = current.castleHp === 1
+              ? "耐久値はあと1。矢印の敵を止めないと倒れてしまいます"
+              : "防衛ラインを越えられた（耐久値はあと" + current.castleHp + "）。あなたの番です";
+          } else if (lostPiece) {
+            S.message = lostPiece + "を取られたけど、まだ守れる。あなたの番です";
+          } else {
+            S.message = "敵が進みました。矢印が次の動きです。あなたの番です";
+          }
+        }
+      }
+      S.enemyPhase = false;
+      updateBest();
+      renderGame();
+      scheduleSave();
+    }
+
+    function onGameCellTap(r, c) {
+      if (!canAct()) return;
+      var d = gameDerived();
+      var move = null;
+      d.selectedMoves.forEach(function (m) { if (m.toR === r && m.toC === c) move = m; });
+      if (move) { doPlayerMove(move); return; }
+      var piece = null;
+      S.game.pieces.forEach(function (p) { if (p.r === r && p.c === c) piece = p; });
+      if (piece && piece.color === "white" && S.game.chainLeft > 0 &&
+          S.game.chainLastPieceId && piece.id === S.game.chainLastPieceId) {
+        S.selectedId = null;
+        S.selectedHand = null;
+        S.message = "同じ駒は連続で動かせないよ。別の駒を動かすか、パスして連続を終わらせてね";
+        knock(140, 0.015);
+      } else if (piece && piece.color === "white") {
+        S.selectedId = piece.id;
+        S.selectedHand = null;
+        knock(220, 0.012);
+      } else if (piece && piece.color === "black" && piece.type !== "castle") {
+        S.selectedId = null;
+        S.selectedHand = null;
+        var step = null;
+        d.telegraph.forEach(function (s) { if (s.pieceId === piece.id) step = s; });
+        S.message = piece.bonus
+          ? "ボーナス敵の金将：" + ENEMY_HINTS[piece.type] + (step ? "次は矢印の先へ進みます" : "今は進めません")
+          : piece.boss
+            ? "ボス" + PIECE_NAMES[piece.type] + "（残り耐久" + bossHpOf(piece) + "/3）：" +
+              (piece.type === "silver"
+                ? "前・斜め前に1歩ずつ進みます。ラインを越えると耐久値が1減ります。"
+                : "縦横に何マスでも進みます。途中の駒は飛び越えず、あなたの駒がいれば取ってそこで止まります。ラインを越えると耐久値が2減ります。") +
+              "攻撃が当たるたび耐久が1減り、倒すまでは攻撃した駒は元のマスに留まります。攻撃でも連続が発生するので、違う駒3枚の連撃なら1ターンで倒せます。倒せば" + PIECE_NAMES[piece.type] + "が手持ちに加わります" +
+              (step ? "。次は矢印の先へ進みます" : "。今は進めません")
+            : step
+              ? "敵の" + PIECE_NAMES[piece.type] + "：" + ENEMY_HINTS[piece.type] + "次は矢印の先へ進みます"
+              : "敵の" + PIECE_NAMES[piece.type] + "：" + ENEMY_HINTS[piece.type] + "今は進めません";
+      } else {
+        S.selectedId = null;
+        S.selectedHand = null;
+      }
+      renderGame();
+    }
+    function onGameHandTap(type) {
+      if (!canAct()) return;
+      if (S.game.hand.indexOf(type) < 0) return;
+      S.selectedHand = S.selectedHand === type ? null : type;
+      S.selectedId = null;
+      knock(220, 0.012);
+      renderGame();
+    }
+    function undo() {
+      if (S.enemyPhase || S.snapshots.length === 0) return;
+      phaseToken += 1;
+      var last = S.snapshots[S.snapshots.length - 1];
+      if (!last) return;
+      S.snapshots = S.snapshots.slice(0, -1);
+      S.game = last;
+      S.selectedId = null;
+      S.selectedHand = null;
+      S.waveClear = null;
+      renderWaveVeil();
+      S.message = "1手戻しました。あなたの番です";
+      knock(180, 0.02);
+      renderGame();
+      scheduleSave();
+    }
+    function newGame() {
+      if (S.enemyPhase) return;
+      if (S.game.turnCount > 0 && !S.game.gameOver && !S.game.stageCleared && !S.confirmReset) {
+        S.confirmReset = true;
+        if (confirmTimer) clearTimeout(confirmTimer);
+        confirmTimer = setTimeout(function () {
+          S.confirmReset = false;
+          if (S.view !== "home" && S.view !== "tutorial") renderGame();
+        }, 3000);
+        renderGame();
+        return;
+      }
+      phaseToken += 1;
+      S.confirmReset = false;
+      S.stageClear = null;
+      S.game = initialState(Math.random, currentStage());
+      S.snapshots = [];
+      S.selectedId = null;
+      S.selectedHand = null;
+      S.waveClear = null;
+      S.healAnim = null;
+      renderWaveVeil();
+      resetBoardUnit(boardGame);
+      S.message = "新しい防衛です。出現ラインの敵を見て、手持ちの駒をタップして置いてね";
+      knock(160, 0.03);
+      renderGame();
+      scheduleSave();
+    }
+    function startStage(stage) {
+      if (!isUnlocked(stage) || S.enemyPhase) return;
+      phaseToken += 1;
+      closePieces();
+      S.stageClear = null;
+      S.confirmReset = false;
+      var savedStage = S.stageGames[stage];
+      if (savedStage && !savedStage.game.gameOver && !savedStage.game.stageCleared) {
+        S.game = savedStage.game;
+        S.snapshots = savedStage.snapshots;
+        S.message = savedStage.game.turnCount === 0
+          ? "出現ラインに敵が現れました。手持ちの駒をタップして置いて、防衛ラインを守ってね"
+          : "続きから再開しました。wave" + savedStage.game.wave + "、あなたの番です";
+      } else {
+        S.game = initialState(Math.random, stage);
+        S.snapshots = [];
+        S.message = "出現ラインに敵が現れました。手持ちの駒をタップして置いて、防衛ラインを守ってね";
+      }
+      S.selectedId = null;
+      S.selectedHand = null;
+      S.waveClear = null;
+      S.healAnim = null;
+      renderWaveVeil();
+      resetBoardUnit(boardGame);
+      showView(stage);
+      knock(160, 0.03);
+      renderGame();
+      scheduleSave();
+    }
+    function goHome() {
+      if (S.enemyPhase) return;
+      phaseToken += 1;
+      if (S.view !== "home" && S.view !== "tutorial") {
+        var stage = S.view;
+        S.stageGames[stage] = (S.game.stageCleared || S.game.gameOver)
+          ? null
+          : { game: S.game, snapshots: S.snapshots.slice(-80) };
+      }
+      S.stageClear = null;
+      closePieces();
+      S.selectedId = null;
+      S.selectedHand = null;
+      S.waveClear = null;
+      renderWaveVeil();
+      renderStageVeil();
+      showView("home");
+      knock(200, 0.02);
+      renderHome();
+      scheduleSave();
+    }
+
+    /* ---------- practice tutorial (8 guided steps) ---------- */
+    var DANGER_INLINE = '<span class="inline-danger">' + dangerMarkSVG() + "</span>";
+    var PRACTICE_STAGES = [
+      {
+        title: "まずは駒を置こう",
+        instruction: '出現した敵の歩の<b>正面</b>、光っている<b class="text-green">マス</b>に手持ちの<b>歩</b>を置いてみて。手持ちの歩は<b>2枚</b>あるよ。',
+      },
+      {
+        title: "敵の次の動き",
+        instruction: '<b class="text-red">赤い矢印の先</b>が、敵が次に進むマスだよ。次の敵も出現ラインで予告されてるね。',
+      },
+      {
+        title: "敵を取ってみよう",
+        instruction: "自分の<b>歩</b>をタップして、正面の敵の歩を取ってみて。置いたとき手持ちの歩は<b>2枚から1枚</b>に減ったね。取るとどうなるか見てみよう。",
+      },
+      {
+        title: "パスで敵だけ進む",
+        instruction: "何もしないで敵の番にするのが<b>パス</b>。<b>パス</b>をタップして、敵だけ進むのを見てみて。",
+      },
+      {
+        title: "取ると連続で動ける！",
+        instruction: "敵を取ると、<b>敵が動く前にもう1手</b>連続して動けるよ。ただし<b>同じ駒は連続で動かせない</b>から、3枚の歩を順番に使って<b>3体全部</b>取ってみて。",
+      },
+      {
+        title: DANGER_INLINE + "は防衛ラインを越える合図",
+        instruction: DANGER_INLINE + "の敵は、次に盤面の下へ抜けてしまう。あえて<b>パス</b>して、耐久値が1減少するのを見てみよう。",
+      },
+      {
+        title: "waveクリアで耐久値が回復",
+        instruction: '最後の敵を取って<b>waveクリア</b>してみて。下の<b class="text-green">耐久値が1回復すること</b>を確認してね。',
+      },
+      {
+        title: "あえて通すのも作戦",
+        instruction: "左下の歩は次にラインを越えるけど、中央の<b>飛車</b>を取れば手持ちに加わる。自分の歩で<b>飛車</b>を取ってみて。",
+      },
+    ];
+    function practiceGame(stage) {
+      function pc(id, type, color, r, c) { return { id: id, type: type, color: color, r: r, c: c }; }
+      var base = {
+        pieces: [], hand: [], castleHp: CASTLE_MAX_HP, wave: 1,
+        spawnQueue: [], spawnLine: [], spawnCooldown: 0, spawnGroupCount: 0,
+        defeated: 0, turnCount: 0, chainUsed: 0, chainLeft: 0, chainLastPieceId: null,
+        gameOver: false, moveLog: [],
+        lastMove: null, nextId: 100,
+      };
+      if (stage === 0) return Object.assign({}, base, {
+        pieces: [pc("eb", "pawn", "black", 1, 2)],
+        hand: ["pawn", "pawn"],
+        spawnQueue: [{ type: "pawn", column: 4 }],
+      });
+      if (stage === 2) return Object.assign({}, base, {
+        pieces: [pc("pw", "pawn", "white", 3, 2), pc("eb", "pawn", "black", 2, 2)],
+        hand: ["pawn"], spawnLine: [{ type: "pawn", column: 4 }],
+      });
+      if (stage === 3) return Object.assign({}, base, {
+        pieces: [pc("pw", "pawn", "white", 3, 2), pc("eb", "pawn", "black", 1, 2)],
+        hand: ["pawn"], spawnLine: [{ type: "pawn", column: 4 }],
+      });
+      if (stage === 4) return Object.assign({}, base, {
+        pieces: [
+          pc("pw1", "pawn", "white", 3, 0), pc("pw2", "pawn", "white", 3, 2), pc("pw3", "pawn", "white", 3, 4),
+          pc("eb1", "pawn", "black", 2, 0), pc("eb2", "pawn", "black", 2, 2), pc("eb3", "pawn", "black", 2, 4),
+        ],
+        hand: [], spawnLine: [{ type: "pawn", column: 1 }],
+      });
+      if (stage === 5) return Object.assign({}, base, {
+        pieces: [pc("pw", "pawn", "white", 4, 0), pc("eb", "pawn", "black", 4, 2)],
+        hand: ["pawn"], spawnLine: [{ type: "pawn", column: 4 }],
+      });
+      if (stage === 6) return Object.assign({}, base, {
+        castleHp: 4,
+        pieces: [pc("pw", "pawn", "white", 4, 2), pc("eb", "pawn", "black", 3, 2)],
+        hand: ["knight"],
+      });
+      if (stage === 7) return Object.assign({}, base, {
+        pieces: [pc("pw", "pawn", "white", 3, 2), pc("er", "rook", "black", 2, 2), pc("eb", "pawn", "black", 4, 0)],
+        hand: [], spawnLine: [{ type: "pawn", column: 4 }],
+      });
+      return base;
+    }
+    function practiceSuccess(stage, hpBefore, hpAfter) {
+      if (stage === 0) return "置けたね！手持ちの歩は2→1になったよ。敵が正面まで進んできたね。";
+      if (stage === 2) return "取れた！置いたとき手持ちの歩は2→1に減って、取った歩が手持ちに加わって1→2に増えたね。";
+      if (stage === 3) return "パスで敵だけ進んだから、歩で取れるようになったね。取った歩は手持ちに加わったよ。";
+      if (stage === 4) return "別の駒を使って3手連続で全部取れたね！連続は2回まで（最大3手）で、同じ駒は連続で動かせないよ。それ以上取っても敵の番になって、パスでも終わらせられるよ。";
+      if (stage === 5) return "ラインを越えられて耐久値が1減少した（" + hpBefore + "→" + hpAfter + "）。危険マークの敵は、取って止めるか通すか決めよう。";
+      if (stage === 6) return "waveクリア！耐久値が1回復すること、見えた？（" + hpBefore + "→" + hpAfter + "）盤面の駒は手持ちに戻ったよ。";
+      if (stage === 7) return "耐久値は" + hpBefore + "→" + hpAfter + "に減少したけど、飛車が手持ちに加わった。waveクリアで耐久値は1回復するから、こういう交換もありだよ。";
+      return "できたね！";
+    }
+    var T = null;
+    function openTutorial() {
+      if (S.enemyPhase) return;
+      closePieces();
+      T = {
+        stage: 0, phase: "act", game: practiceGame(0),
+        selectedHand: null, selectedId: null, hint: null, success: null,
+        shakeKey: 0, healAnim: null, passDone: false, chainCaptures: 0, token: 0,
+      };
+      resetBoardUnit(boardTutorial);
+      showView("tutorial");
+      knock(220, 0.012);
+      renderTutorial();
+    }
+    function closeTutorial(completed) {
+      if (T) T.token += 1;
+      if (completed) S.cleared.tutorial = true;
+      showView("home");
+      renderHome();
+      scheduleSave();
+    }
+    function tutDerived() {
+      var acting = T.phase === "act";
+      var captureStage = T.stage === 2 || T.stage === 4 || T.stage === 6 || T.stage === 7 || (T.stage === 3 && T.passDone);
+      var passStage = (T.stage === 3 && !T.passDone) || T.stage === 5;
+      var telegraph = acting ? planEnemyMoves(T.game) : [];
+      var spawnBlockedColumns = [];
+      if (acting) {
+        spawnLineList(T.game).forEach(function (e) {
+          if (!telegraph.some(function (st) { return st.kind === "enter" && st.toC === e.column; })) {
+            spawnBlockedColumns.push(e.column);
+          }
+        });
+      }
+      var entryBlocked = spawnBlockedColumns.length > 0;
+      var selected = null;
+      T.game.pieces.forEach(function (p) { if (p.id === T.selectedId) selected = p; });
+      var selectedMoves = [];
+      var captureMoves = [];
+      if (acting) {
+        var moves = legalPlayerMoves(T.game);
+        captureMoves = moves.filter(function (m) { return m.kind === "capture"; });
+        if (T.stage === 0 && T.selectedHand === "pawn") {
+          selectedMoves = moves.filter(function (m) {
+            return m.kind === "drop" && m.pieceType === "pawn" && m.toR === 3 && m.toC === 2;
+          });
+        } else if (captureStage && T.selectedId) {
+          selectedMoves = moves.filter(function (m) {
+            return m.pieceId === T.selectedId && m.kind === "capture";
+          });
+        }
+      }
+      var ownPawn = null;
+      captureMoves.forEach(function (m) {
+        if (!ownPawn) {
+          T.game.pieces.forEach(function (p) { if (p.id === m.pieceId) ownPawn = p; });
+        }
+      });
+      if (!ownPawn) {
+        T.game.pieces.forEach(function (p) {
+          if (p.color === "white" && p.type === "pawn") ownPawn = p;
+        });
+      }
+      var highlightCells = [];
+      if (acting && T.stage === 0) {
+        highlightCells.push({ r: 3, c: 2, label: T.selectedHand ? undefined : null });
+      } else if (acting && T.stage === 1) {
+        var entered = null;
+        T.game.pieces.forEach(function (p) { if (p.id === "eb") entered = p; });
+        if (entered) highlightCells.push({ r: entered.r, c: entered.c, label: null });
+      } else if (acting && captureStage) {
+        if (!T.selectedId && ownPawn) highlightCells.push({ r: ownPawn.r, c: ownPawn.c });
+        else if (selectedMoves[0]) highlightCells.push({ r: selectedMoves[0].toR, c: selectedMoves[0].toC });
+      } else if (acting && T.stage === 5) {
+        var breaching = null;
+        T.game.pieces.forEach(function (p) { if (p.color === "black" && p.r === 4) breaching = p; });
+        if (breaching) highlightCells.push({ r: breaching.r, c: breaching.c, label: null });
+      }
+      return {
+        acting: acting, captureStage: captureStage, passStage: passStage,
+        telegraph: telegraph, entryBlocked: entryBlocked,
+        spawnBlockedColumns: spawnBlockedColumns,
+        selected: selected, selectedMoves: selectedMoves, highlightCells: highlightCells,
+      };
+    }
+    function renderTutorial() {
+      var d = tutDerived();
+      var current = PRACTICE_STAGES[T.stage] || PRACTICE_STAGES[0];
+      var dots = "";
+      PRACTICE_STAGES.forEach(function (_, i) {
+        dots += '<span class="tut-dot' + (T.phase === "done" || i < T.stage ? " done" : i === T.stage ? " now" : "") + '"></span>';
+      });
+      $("tut-head").innerHTML =
+        '<span class="pill pill-green">チュートリアル</span>' +
+        (T.stage === 4 && T.chainCaptures > 0 && T.chainCaptures < 3 && T.phase !== "success"
+          ? '<span class="pill pill-chain">連続！あと1手</span>'
+          : '<span class="pill">' + (T.phase === "done" ? "完了" : "ステップ " + (T.stage + 1) + "/" + PRACTICE_STAGES.length) + "</span>") +
+        '<span class="tut-dots" aria-hidden="true">' + dots + "</span>" +
+        '<button type="button" class="pill ml-auto" data-action="tut-skip" aria-label="チュートリアルをスキップしてクリア扱いでホームに戻る。初級が解放されます">スキップ<span class="tut-skip-long">してホームに戻る</span></button>';
+
+      var instruct = $("tut-instruct");
+      instruct.className = "tut-instruct tutorial-page guide-glow" +
+        (T.phase === "success" || T.phase === "done" ? " success" : "");
+      var body;
+      if (T.phase === "done") body = "早速プレイしてみよう！";
+      else if (T.phase === "success") body = esc(T.success || "");
+      else if (T.phase === "animating") {
+        body = T.stage === 4 && T.chainCaptures > 0 && T.chainCaptures < 3
+          ? "取れた！<b>連続</b>で別の駒をもう1手動けるよ"
+          : "敵が進んでいます…";
+      } else if (T.stage === 4 && T.chainCaptures === 1) {
+        body = "<b>連続！</b>敵が動く前に、<b>別の歩</b>でもう1手動けるよ。次の敵も取ってみて（取れば最大あと2手）。";
+      } else if (T.stage === 4 && T.chainCaptures === 2) {
+        body = "<b>連続！</b>もう1手！最後の歩で最後の敵も取ってみて（これが最後の連続手だよ）。";
+      } else if (T.stage === 3 && T.passDone) {
+        body = "敵だけが近づいて、こちらの<b>歩</b>で取れるようになったよ。歩をタップして敵の歩を取ってみて。";
+      } else body = current.instruction;
+      instruct.innerHTML = '<div class="tut-instruct-inner"><h2>' +
+        (T.phase === "done" ? "練習おわり！" : current.title) + "</h2><p>" + body + "</p></div>";
+      instruct.scrollTop = 0;
+      var hintEl = $("tut-hint");
+      hintEl.textContent = T.hint || "";
+      hintEl.scrollTop = 0;
+
+      updateBoardUnit(boardTutorial, {
+        game: T.game, telegraph: d.telegraph, selected: d.selected,
+        selectedMoves: d.selectedMoves, entryBlocked: d.entryBlocked,
+        spawnBlockedColumns: d.spawnBlockedColumns,
+        queuedCount: T.game.spawnQueue.length, shakeKey: T.shakeKey,
+        highlightCells: d.highlightCells,
+        highlightDefense: T.phase === "success" && (T.stage === 5 || T.stage === 6 || T.stage === 7),
+      });
+      $("tray-tutorial").innerHTML = trayHTML({
+        context: "tutorial", castleHp: T.game.castleHp, hand: T.game.hand,
+        active: d.acting && T.stage === 0, selectedHand: T.selectedHand,
+        handDisabled: !d.acting,
+        highlightHand: d.acting && T.stage === 0 && !T.selectedHand ? "pawn" : null,
+        highlightTray: T.phase === "success" && (T.stage === 2 || T.stage === 3 || T.stage === 4 || T.stage === 6 || T.stage === 7),
+        healAnim: T.healAnim,
+      });
+      var btns = '<button type="button" class="btn' +
+        (d.acting && d.passStage ? " btn-green btn-ring" : "") +
+        '" style="padding:4px 20px;font-size:16px;font-weight:900" data-action="tut-pass"' +
+        (d.acting ? "" : " disabled") + ">パス</button>";
+      if (T.phase === "done") {
+        btns += '<button type="button" class="btn btn-green btn-big" data-action="tut-finish">ホームに戻る</button>';
+      } else if (T.phase === "success") {
+        btns += '<button type="button" class="btn btn-green btn-big" data-action="tut-next">' +
+          (T.stage >= PRACTICE_STAGES.length - 1 ? "練習をおわる" : "つぎへ") + "</button>";
+      } else if (d.acting && T.stage === 1) {
+        btns += '<button type="button" class="btn btn-green btn-big btn-ring" data-action="tut-next">わかった、つぎへ</button>';
+      } else {
+        btns += '<span class="btn-note">' +
+          (T.phase === "animating" ? "敵が進んでいます…" : "光っているところをタップしてね") + "</span>";
+      }
+      $("tut-btns").innerHTML = btns;
+    }
+    function tutWrong(message) {
+      T.hint = message;
+      knock(140, 0.015);
+      renderTutorial();
+    }
+    async function tutDoMove(move) {
+      var token = ++T.token;
+      var hpBefore = T.game.castleHp;
+      if (T.stage === 4 && move.kind === "capture") T.chainCaptures += 1;
+      T.phase = "animating";
+      T.hint = null;
+      T.selectedHand = null;
+      T.selectedId = null;
+      var currentGame = applyPlayerMove(T.game, move);
+      T.game = currentGame;
+      if (move.kind === "capture") knock(95, 0.045, 0.015);
+      else if (move.kind === "drop") knock(120, 0.035);
+      else knock(180, 0.018);
+      renderTutorial();
+      await sleep(450);
+      if (!T || T.token !== token) return;
+      if (T.stage === 4 && move.kind === "capture" && T.chainCaptures < 3) {
+        setTimeout(function () { knock(260, 0.03); }, 60);
+        T.phase = "act";
+        renderTutorial();
+        return;
+      }
+      var plan = planEnemyMoves(currentGame);
+      for (var i = 0; i < plan.length; i++) {
+        var step = plan[i];
+        currentGame = applyEnemyStep(currentGame, step);
+        T.game = currentGame;
+        if (step.kind === "castleHit") { T.shakeKey = Date.now(); knock(58, 0.065, 0.05); }
+        else if (step.kind === "enter") knock(105, 0.03);
+        renderTutorial();
+        await sleep(430);
+        if (!T || T.token !== token) return;
+      }
+      var fin = finishTurn(currentGame, function () { return 0.5; });
+      if (fin.waveCleared) {
+        knock(160, 0.04);
+        setTimeout(function () { knock(220, 0.035); }, 140);
+        S.waveClear = {
+          cleared: currentGame.wave, next: fin.state.wave, leaving: false,
+          healed: fin.healed, hpAfter: fin.state.castleHp,
+        };
+        renderWaveVeil();
+        await sleep(2100);
+        if (!T || T.token !== token) return;
+        currentGame = fin.state;
+        T.game = currentGame;
+        if (fin.healed > 0) T.healAnim = { index: currentGame.castleHp - 1, key: Date.now() };
+        if (S.waveClear) S.waveClear.leaving = true;
+        renderWaveVeil();
+        renderTutorial();
+        await sleep(380);
+        if (!T || T.token !== token) return;
+        S.waveClear = null;
+        renderWaveVeil();
+      } else {
+        currentGame = fin.state;
+        T.game = currentGame;
+      }
+      if (T.stage === 3 && move.kind === "pass") {
+        T.passDone = true;
+        T.phase = "act";
+        renderTutorial();
+        return;
+      }
+      T.success = practiceSuccess(T.stage, hpBefore, currentGame.castleHp);
+      T.phase = "success";
+      renderTutorial();
+    }
+    function tutNext() {
+      knock(220, 0.012);
+      T.hint = null;
+      T.success = null;
+      T.selectedHand = null;
+      T.selectedId = null;
+      T.passDone = false;
+      T.chainCaptures = 0;
+      if (T.stage >= PRACTICE_STAGES.length - 1) {
+        T.phase = "done";
+        renderTutorial();
+        return;
+      }
+      var nextStage = T.stage + 1;
+      T.stage = nextStage;
+      T.phase = "act";
+      if (nextStage !== 1 && nextStage !== 2) {
+        T.game = practiceGame(nextStage);
+        resetBoardUnit(boardTutorial);
+      }
+      renderTutorial();
+    }
+    function tutHandTap(type) {
+      var d = tutDerived();
+      if (!d.acting) return;
+      if (T.stage === 0) {
+        if (type !== "pawn") { tutWrong("今は歩を置いてみよう。手持ちの歩をタップしてね"); return; }
+        T.selectedHand = "pawn";
+        T.hint = null;
+        knock(220, 0.012);
+        renderTutorial();
+        return;
+      }
+      if (d.captureStage) tutWrong("今は盤面の自分の歩をタップしてみて");
+      else if (d.passStage) tutWrong("今はパスをタップしてみて");
+      else tutWrong("矢印を見たら「わかった、つぎへ」をタップしてね");
+    }
+    function tutCellTap(r, c) {
+      var d = tutDerived();
+      if (!d.acting) return;
+      if (T.stage === 0) {
+        if (!T.selectedHand) { tutWrong("まず手持ちの歩をタップしてね"); return; }
+        if (r < 3) { tutWrong("置けるのは下2列だけだよ"); return; }
+        var move = null;
+        d.selectedMoves.forEach(function (m) { if (m.toR === r && m.toC === c) move = m; });
+        if (!move) { tutWrong("敵の歩の正面、光っているマスに置いてみて"); return; }
+        tutDoMove(move);
+        return;
+      }
+      if (d.captureStage) {
+        var piece = null;
+        T.game.pieces.forEach(function (p) { if (p.r === r && p.c === c) piece = p; });
+        if (piece && piece.color === "white") {
+          var canCapture = legalPlayerMoves(T.game).some(function (m) {
+            return m.pieceId === piece.id && m.kind === "capture";
+          });
+          if (!canCapture) {
+            tutWrong(T.game.chainLeft > 0 && T.game.chainLastPieceId === piece.id
+              ? "同じ駒は連続で動かせないよ。光っている別の歩をタップしてね"
+              : "その歩では今は取れないよ。光っている歩をタップしてね");
+            return;
+          }
+          T.selectedId = piece.id;
+          T.hint = null;
+          knock(220, 0.012);
+          renderTutorial();
+          return;
+        }
+        var move2 = null;
+        d.selectedMoves.forEach(function (m) { if (m.toR === r && m.toC === c) move2 = m; });
+        if (move2) { tutDoMove(move2); return; }
+        tutWrong(T.selectedId
+          ? T.stage === 7 ? "光っている飛車のマスをタップして取ろう" : "光っている敵の歩のマスをタップして取ろう"
+          : "まず光っている自分の歩をタップしてね");
+        return;
+      }
+      if (d.passStage) { tutWrong("今はパスをタップしてみて"); return; }
+      tutWrong("赤い矢印の先が敵の次の動きだよ。見たら「わかった、つぎへ」をタップしてね");
+    }
+    function tutPass() {
+      var d = tutDerived();
+      if (!d.acting) return;
+      if (d.passStage) { tutDoMove(PASS_MOVE); return; }
+      if (T.stage === 0) tutWrong("今は手持ちの歩を置いてみよう");
+      else if (T.stage === 4 && T.chainCaptures > 0) tutWrong("ここでは別の歩で連続で取ってみよう。パスで終わらせることもできるけどね");
+      else if (d.captureStage) tutWrong("今は敵を取ってみよう");
+      else tutWrong("矢印を見たら「わかった、つぎへ」をタップしてね");
+    }
+
+    /* ---------- piece types dialog ---------- */
+    function miniBoardSVG(type) {
+      var green = "#188c5a";
+      var red = "#d63026";
+      var cells = "";
+      for (var r = 0; r < 3; r++) {
+        for (var c = 0; c < 3; c++) {
+          cells += '<rect x="' + c * 30 + '" y="' + r * 30 + '" width="30" height="30" fill="' +
+            ((r + c) % 2 === 0 ? "#e8dfc8" : "#71879c") + '"/>';
+        }
+      }
+      function marker(id, color) {
+        return '<marker id="' + id + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" ' +
+          'markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="' + color + '"/></marker>';
+      }
+      function dot(x, y, color) {
+        return '<circle cx="' + x + '" cy="' + y + '" r="7" fill="' + color + '" stroke="#ffffff" stroke-width="2"/>';
+      }
+      function ring(x, y) {
+        return '<circle cx="' + x + '" cy="' + y + '" r="8.5" fill="rgba(214,48,38,.20)" stroke="' + red + '" stroke-width="3"/>';
+      }
+      function arrow(x1, y1, x2, y2, color, dashed) {
+        return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + color +
+          '" stroke-width="4" stroke-linecap="round"' + (dashed ? ' stroke-dasharray="6 4"' : "") +
+          ' marker-end="url(#arr-' + (color === green ? "g" : "r") + "-" + type + ')"/>';
+      }
+      function jump(x1, y1, cx, cy, x2, y2, color) {
+        return '<path d="M' + x1 + " " + y1 + " Q" + cx + " " + cy + " " + x2 + " " + y2 +
+          '" fill="none" stroke="' + color + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 4"' +
+          ' marker-end="url(#arr-' + (color === green ? "g" : "r") + "-" + type + ')"/>';
+      }
+      function badge2(x, y) {
+        return '<circle cx="' + x + '" cy="' + y + '" r="8" fill="' + red + '" stroke="#ffffff" stroke-width="2"/>' +
+          '<text x="' + x + '" y="' + (y + 0.5) + '" text-anchor="middle" dominant-baseline="central" ' +
+          'font-size="11" font-weight="900" fill="#ffffff">2</text>';
+      }
+      var marks = "";
+      if (type === "pawn") {
+        marks = dot(45, 15, green) + arrow(45, 59, 45, 66, red, false) + ring(45, 75);
+      } else if (type === "knight") {
+        marks =
+          jump(37, 37, 18, 20, 15, 5, green) + jump(53, 37, 72, 20, 75, 5, green) +
+          jump(37, 53, 18, 70, 15, 85, red) + jump(53, 53, 72, 70, 75, 85, red);
+      } else if (type === "bishop") {
+        marks =
+          arrow(37, 37, 5, 5, green, false) + arrow(53, 37, 85, 5, green, false) +
+          arrow(37, 53, 5, 85, green, false) + arrow(53, 53, 85, 85, green, false) +
+          arrow(34, 50, 13, 71, red, false) + arrow(56, 50, 77, 71, red, false) +
+          badge2(15, 75) + badge2(75, 75);
+      } else if (type === "rook") {
+        marks =
+          arrow(45, 36, 45, 5, green, false) + arrow(45, 54, 45, 85, green, false) +
+          arrow(36, 45, 5, 45, green, false) + arrow(54, 45, 85, 45, green, false) +
+          arrow(54, 56, 54, 71, red, false) + badge2(61, 75) +
+          arrow(35, 54, 19, 54, red, true) + badge2(15, 62) +
+          arrow(55, 54, 71, 54, red, true) + badge2(75, 62);
+      } else if (type === "gold") {
+        marks =
+          dot(15, 15, green) + dot(45, 15, green) + dot(75, 15, green) +
+          dot(15, 45, green) + dot(75, 45, green) + dot(45, 75, green) +
+          ring(15, 45) + ring(75, 45) + ring(15, 75) + ring(45, 75) + ring(75, 75);
+      } else if (type === "silver") {
+        marks =
+          dot(15, 15, green) + dot(45, 15, green) + dot(75, 15, green) +
+          dot(15, 75, green) + dot(75, 75, green) +
+          ring(15, 75) + ring(45, 75) + ring(75, 75);
+      }
+      return '<svg viewBox="0 0 90 90" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;display:block">' +
+        "<defs>" + marker("arr-g-" + type, green) + marker("arr-r-" + type, red) + "</defs>" +
+        cells + marks + "</svg>";
+    }
+    function buildPieceTypes() {
+      var rows = [
+        { type: "pawn",
+          own: "前に1歩だけ進む。取るのも前へ1歩。",
+          enemy: "まっすぐ前に1歩（列は変えない）。下の列に届いただけでは耐久値は減らず、盤面の下へ抜けると1減少。" },
+        { type: "knight",
+          own: "前に2つ・横に1つ跳ぶ。駒を飛び越えられるけど、後ろへは戻れない。",
+          enemy: "前に2つ・横に1つ跳んで、中央列に近づく方へ進む。盤面の下へ跳び越えると耐久値が1減少。" },
+        { type: "bishop",
+          own: "斜めに何マスでも進める。",
+          enemy: "斜め前に最大2マス、中央列に近づく方へ飛んでくる。途中の駒は飛び越えず、あなたの駒がいれば取ってそこで止まる。" },
+        { type: "rook",
+          own: "縦・横に何マスでも進める。",
+          enemy: "前に最大2マス。前がふさがれているときは横に最大2マス、中央列へ寄る（赤い破線）。途中の駒は飛び越えない。ボス飛車は上級最終waveとエンドレスのボスwaveで、waveの真ん中あたりに3手前から予告されて来る。縦横に何マスでも進み、通すと耐久値が2減少。耐久は3あって、攻撃が当たるたび1減る（残りは駒の上に表示）。倒すまでは攻撃した駒は元のマスに留まるけど、攻撃でも連続が発生するから、違う駒3枚の連撃で1ターンで倒せる。倒せば飛車が手持ちに加わる。" },
+        { type: "gold",
+          own: "前・斜め前・横・後ろの6方向に1歩。斜め後ろへは動けない。横と後ろに動ける守りの要。",
+          enemy: "ボーナス敵として中級・上級・エンドレスで2waveごと（wave2・4・6…）の最後に来る。敵の金将は金色で、前・斜め前・横のいずれかへ1歩進むけど、防衛ラインを越えても耐久値は減らない。取れば白い金将として手持ちに加わる。" },
+        { type: "silver",
+          own: "前・斜め前・斜め後ろの5方向に1歩。横と真後ろへは動けない。斜め後ろへ下がれるので、守りの位置調整に使える。",
+          enemy: "中級の最終wave（wave5）のボスとして、waveの真ん中あたりに3手前から予告されて来る。銀色で大きめの駒。前・斜め前に1歩ずつ進み、次手は赤い矢印で予告される。通すと耐久値が1減少。耐久は3あって、攻撃が当たるたび1減る（残りは駒の上に表示）。倒すまでは攻撃した駒は元のマスに留まるけど、攻撃でも連続が発生するから、違う駒3枚の連撃で1ターンで倒せる。倒せば銀将が手持ちに加わる。" },
+      ];
+      $("piece-rows").innerHTML = rows.map(function (row) {
+        return '<div class="piece-row">' +
+          '<div class="mini-board" role="img" aria-label="' + PIECE_NAMES[row.type] +
+            "の動き。自分は" + row.own + "敵は" + row.enemy + '">' +
+            miniBoardSVG(row.type) +
+            '<span class="mini-piece">' + pieceTileSVG("white", row.type, false) + "</span>" +
+          "</div>" +
+          '<div class="piece-text"><h3>' + PIECE_NAMES[row.type] + "</h3>" +
+            '<p><span class="tag-own">自分</span>：' + row.own + "</p>" +
+            '<p><span class="tag-enemy">敵</span>：' + row.enemy + "</p>" +
+          "</div></div>";
+      }).join("");
+    }
+    function openPieces() { $("pieces-back").hidden = false; }
+    function closePieces() { $("pieces-back").hidden = true; }
+
+    /* ---------- events ---------- */
+    document.addEventListener("click", function (event) {
+      var el = event.target.closest("[data-action]");
+      if (!el || el.disabled) return;
+      var action = el.getAttribute("data-action");
+      var context = el.getAttribute("data-context");
+      if (action === "toggle-sound") {
+        S.soundOn = !S.soundOn;
+        if (S.view === "home") renderHome();
+        else if (S.view !== "tutorial") renderGame();
+        scheduleSave();
+      } else if (action === "show-pieces") {
+        openPieces();
+      } else if (action === "close-pieces") {
+        closePieces();
+      } else if (action === "pieces-tutorial" || action === "tutorial") {
+        openTutorial();
+      } else if (action === "stage" || action === "next-stage") {
+        startStage(el.getAttribute("data-stage"));
+      } else if (action === "home") {
+        goHome();
+      } else if (action === "pass") {
+        doPlayerMove(PASS_MOVE);
+      } else if (action === "undo") {
+        undo();
+      } else if (action === "new-game") {
+        newGame();
+      } else if (action === "cell") {
+        var r = Number(el.getAttribute("data-r"));
+        var c = Number(el.getAttribute("data-c"));
+        if (context === "tutorial") tutCellTap(r, c);
+        else onGameCellTap(r, c);
+      } else if (action === "hand") {
+        var type = el.getAttribute("data-type");
+        if (context === "tutorial") tutHandTap(type);
+        else onGameHandTap(type);
+      } else if (action === "spawn") {
+        if (context === "tutorial") {
+          if (T && T.phase === "act") {
+            T.hint = "出現ラインだよ。次の敵はここで予告されて、次の敵の番に一番上の列へ入ってくるよ";
+            renderTutorial();
+          }
+        } else {
+          var d = gameDerived();
+          var lineList = spawnLineList(S.game);
+          var line = lineList[0] || null;
+          S.message = line && line.boss
+            ? "耐久3のボス" + PIECE_NAMES[line.type] + "だよ。" + (d.bossCountdown ? "あと" + d.bossCountdown + "手で" : "この手のあと") +
+              "左から" + (line.column + 1) + "列目へ入ってくる。" +
+              (line.type === "silver"
+                ? "前・斜め前に1歩ずつ進んでくる。ラインを越えると耐久値が1減るよ。"
+                : "縦横に何マスでも進んで、途中の駒は飛び越えず取って止まる。ラインを越えると耐久値が2減るから、列に駒を置いて止めよう。") +
+              "攻撃が3回当たると倒せて、攻撃でも連続が発生するよ。倒すまでは攻撃した駒は元のマスに留まる。倒せば" + PIECE_NAMES[line.type] + "が手持ちに加わるよ"
+            : line && line.bonus
+              ? d.entryBlocked
+                ? "ボーナス敵の金将は、入るマスが塞がっているのでライン上で待っています。取れば手持ちに加わり、通しても耐久値は減りません"
+                : "ボーナス敵の金将だよ。この手のあと左から" + (line.column + 1) + "列目へ入ってくる。取れば手持ちに加わって、横・後ろにも動ける守り駒になるよ。通しても耐久値は減らないから、無理せず狙ってみて"
+              : lineList.length > 1
+                ? "出現ラインの敵" + lineList.length + "体（" +
+                  lineList.map(function (e) {
+                    return PIECE_NAMES[e.type] + "・左から" + (e.column + 1) + "列目";
+                  }).join("と") + "）が、この手のあと同時に一番上の列へ入ってきます" +
+                  (d.entryBlocked ? "。入るマスが塞がっている敵はライン上で待っています" : "")
+              : line
+                ? d.entryBlocked
+                  ? "出現ラインの敵の" + PIECE_NAMES[line.type] + "は、入るマスが塞がっているのでライン上で待っています"
+                  : "出現ラインの敵の" + PIECE_NAMES[line.type] + "は、この手のあと左から" + (line.column + 1) + "列目の一番上のマスへ入ってきます"
+              : S.game.spawnQueue.length > 0
+                ? "出現ラインです。次の敵はこの手のあとライン上に現れて、その次の手で盤面へ入ってきます"
+                : "出現ラインです。このwaveの敵は全部出ました";
+          renderGame();
+        }
+      } else if (action === "defense") {
+        if (context === "tutorial") {
+          if (T && T.phase === "act") {
+            T.hint = "防衛ラインだよ。耐久値は今" + T.game.castleHp + "/" + CASTLE_MAX_HP +
+              "。敵に越えられると1減少して、waveクリアで1回復するよ";
+            renderTutorial();
+          }
+        } else {
+          S.message = "防衛ライン。敵が下の列に届いただけでは減らず、盤面の下へ抜けてラインを越えると耐久値が1減少します。waveをクリアすると1回復します";
+          renderGame();
+        }
+      } else if (action === "tut-skip") {
+        closeTutorial(true); /* skipping counts as cleared and unlocks 初級 */
+      } else if (action === "tut-finish") {
+        closeTutorial(true);
+      } else if (action === "tut-next") {
+        tutNext();
+      } else if (action === "tut-pass") {
+        tutPass();
+      }
+    });
+    $("pieces-back").addEventListener("click", function (event) {
+      if (event.target === $("pieces-back")) closePieces();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") closePieces();
+    });
+
+    /* ---------- init ---------- */
+    loadSave();
+    boardGame = buildBoardUnit($("board-game"), "game", "game");
+    boardTutorial = buildBoardUnit($("board-tutorial"), "tutorial", "tutorial");
+    buildPieceTypes();
+    showView("home");
+    renderHome();
+    renderSaveToast();
+    </script>
+  </body>
+</html>
