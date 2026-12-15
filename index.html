@@ -387,7 +387,6 @@
       }
       .piece-legend { margin: 0 0 10px; font-size: 13px; line-height: 1.65; color: var(--dim); }
       .legend-own { color: #188c5a; font-weight: 900; }
-      .legend-enemy { color: #d63026; font-weight: 900; }
       .chain-note {
         margin: 0 0 4px; padding: 10px 12px; border-radius: 12px;
         background: rgba(232,89,12,.14); box-shadow: inset 0 0 0 1px rgba(232,89,12,.45);
@@ -539,8 +538,8 @@
           <button type="button" class="dialog-close" data-action="close-pieces" aria-label="駒の種類を閉じる">閉じる</button>
         </div>
         <p class="piece-legend">
-          <span class="legend-own">● 緑</span>＝自分の駒の動き　<span class="legend-enemy">◎ 赤</span>＝敵の進み方<br>
-          矢印が盤の外へ出る駒は、その先まで進める／跳べるよ。赤い「2」は敵が最大2マスまで。
+          <span class="legend-own">● 緑</span>＝自分の駒の動き<br>
+          矢印が盤の外へ出る駒は、その先まで進める／跳べるよ。
         </p>
         <p class="chain-note"><b>連続</b>：敵を取ると、敵が動く前にもう1手動けるよ（最大3手連続）。ただし<b>同じ駒は連続で動かせない</b>から、次は別の駒で取ろう。取らない手やパスでは連続は終わって敵の番になる。中級・上級・エンドレスでは、敵が<b>2体同時に出現</b>することもあるよ（waveが進むほど頻繁になる）。連続中は直前に動かした駒が<b>灰色</b>になって動かせないよ。耐久3の<b>ボス</b>への攻撃でも連続が発生するから、違う駒3枚の連撃で1ターンで倒せるよ（倒すまでは攻撃した駒は元のマスに留まる）。</p>
         <div id="piece-rows"></div>
@@ -1752,6 +1751,9 @@
       $("view-home").hidden = view !== "home";
       $("view-game").hidden = !(view !== "home" && view !== "tutorial");
       $("view-tutorial").hidden = view !== "tutorial";
+      /* The home screen must never stay covered by a clear veil:
+         whichever path brought us here, dismiss both veils. */
+      if (view === "home") hideVeils();
     }
     function isUnlocked(stage) { return !!S.cleared[UNLOCK_REQUIRES[stage]]; }
     function currentStage() {
@@ -1861,7 +1863,7 @@
       var wavesCleared = game.wave - 1;
 
       $("game-head").innerHTML =
-        '<button type="button" class="pill" data-action="home"' + (S.enemyPhase ? " disabled" : "") + ">← ホーム</button>" +
+        '<button type="button" class="pill" data-action="home">← ホーム</button>' +
         '<span class="pill pill-green">' + cfg.name + "</span>" +
         (!game.gameOver
           ? (game.chainLeft > 0 && !S.enemyPhase
@@ -1931,7 +1933,11 @@
     function renderWaveVeil() {
       var veil = $("wave-veil");
       var wc = S.waveClear;
-      if (!wc) { veil.hidden = true; veil.innerHTML = ""; return; }
+      if (!wc) {
+        veil.hidden = true; veil.innerHTML = "";
+        veil.removeAttribute("data-key"); veil.style.opacity = "";
+        return;
+      }
       veil.hidden = false;
       veil.style.opacity = wc.leaving ? "0" : "";
       veil.setAttribute("aria-label",
@@ -1980,6 +1986,14 @@
           : "") +
         '<button type="button" class="veil-btn veil-btn-white" data-action="home">ホームに戻る</button>' +
         "</div>";
+    }
+    /* Dismiss both clear veils and forget their state, so a veil can
+       never linger over the home screen or the next stage. */
+    function hideVeils() {
+      S.waveClear = null;
+      S.stageClear = null;
+      renderWaveVeil();
+      renderStageVeil();
     }
 
     /* ---------- game actions ---------- */
@@ -2196,23 +2210,22 @@
       renderGame();
     }
     function undo() {
-      if (S.enemyPhase || S.snapshots.length === 0) return;
+      if (S.snapshots.length === 0) return;
       phaseToken += 1;
+      S.enemyPhase = false;
       var last = S.snapshots[S.snapshots.length - 1];
       if (!last) return;
       S.snapshots = S.snapshots.slice(0, -1);
       S.game = last;
       S.selectedId = null;
       S.selectedHand = null;
-      S.waveClear = null;
-      renderWaveVeil();
+      hideVeils();
       S.message = "1手戻しました。あなたの番です";
       knock(180, 0.02);
       renderGame();
       scheduleSave();
     }
     function newGame() {
-      if (S.enemyPhase) return;
       if (S.game.turnCount > 0 && !S.game.gameOver && !S.game.stageCleared && !S.confirmReset) {
         S.confirmReset = true;
         if (confirmTimer) clearTimeout(confirmTimer);
@@ -2224,15 +2237,14 @@
         return;
       }
       phaseToken += 1;
+      S.enemyPhase = false;
       S.confirmReset = false;
-      S.stageClear = null;
+      hideVeils();
       S.game = initialState(Math.random, currentStage());
       S.snapshots = [];
       S.selectedId = null;
       S.selectedHand = null;
-      S.waveClear = null;
       S.healAnim = null;
-      renderWaveVeil();
       resetBoardUnit(boardGame);
       S.message = "新しい防衛です。出現ラインの敵を見て、手持ちの駒をタップして置いてね";
       knock(160, 0.03);
@@ -2240,10 +2252,13 @@
       scheduleSave();
     }
     function startStage(stage) {
-      if (!isUnlocked(stage) || S.enemyPhase) return;
+      if (!isUnlocked(stage)) return;
+      /* Like goHome, the clear veil's next-stage button must not be
+         blocked by a leftover enemy-phase flag. */
       phaseToken += 1;
+      S.enemyPhase = false;
       closePieces();
-      S.stageClear = null;
+      hideVeils();
       S.confirmReset = false;
       var savedStage = S.stageGames[stage];
       if (savedStage && !savedStage.game.gameOver && !savedStage.game.stageCleared) {
@@ -2269,24 +2284,25 @@
       scheduleSave();
     }
     function goHome() {
-      if (S.enemyPhase) return;
+      /* Never refuse to go home: the stage-clear veil's home button
+         must work even if an enemy phase is somehow still flagged,
+         otherwise the clear screen can never be dismissed. Bumping
+         phaseToken cancels any pending enemy-phase work. */
       phaseToken += 1;
+      S.enemyPhase = false;
       if (S.view !== "home" && S.view !== "tutorial") {
         var stage = S.view;
         S.stageGames[stage] = (S.game.stageCleared || S.game.gameOver)
           ? null
           : { game: S.game, snapshots: S.snapshots.slice(-80) };
       }
-      S.stageClear = null;
       closePieces();
       S.selectedId = null;
       S.selectedHand = null;
-      S.waveClear = null;
-      renderWaveVeil();
-      renderStageVeil();
+      hideVeils();
       showView("home");
-      knock(200, 0.02);
       renderHome();
+      knock(200, 0.02);
       scheduleSave();
     }
 
@@ -2382,7 +2398,9 @@
     }
     var T = null;
     function openTutorial() {
-      if (S.enemyPhase) return;
+      phaseToken += 1;
+      S.enemyPhase = false;
+      hideVeils();
       closePieces();
       T = {
         stage: 0, phase: "act", game: practiceGame(0),
@@ -2397,6 +2415,8 @@
     function closeTutorial(completed) {
       if (T) T.token += 1;
       if (completed) S.cleared.tutorial = true;
+      S.enemyPhase = false;
+      hideVeils();
       showView("home");
       renderHome();
       scheduleSave();
@@ -2700,9 +2720,10 @@
     }
 
     /* ---------- piece types dialog ---------- */
+    /* Piece-types diagram: only the player's own movement (green).
+       Enemy movement is intentionally not drawn here. */
     function miniBoardSVG(type) {
       var green = "#188c5a";
-      var red = "#d63026";
       var cells = "";
       for (var r = 0; r < 3; r++) {
         for (var c = 0; c < 3; c++) {
@@ -2710,97 +2731,75 @@
             ((r + c) % 2 === 0 ? "#e8dfc8" : "#71879c") + '"/>';
         }
       }
-      function marker(id, color) {
-        return '<marker id="' + id + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" ' +
-          'markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="' + color + '"/></marker>';
+      function dot(x, y) {
+        return '<circle cx="' + x + '" cy="' + y + '" r="7" fill="' + green + '" stroke="#ffffff" stroke-width="2"/>';
       }
-      function dot(x, y, color) {
-        return '<circle cx="' + x + '" cy="' + y + '" r="7" fill="' + color + '" stroke="#ffffff" stroke-width="2"/>';
+      function arrow(x1, y1, x2, y2) {
+        return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + green +
+          '" stroke-width="4" stroke-linecap="round" marker-end="url(#arr-g-' + type + ')"/>';
       }
-      function ring(x, y) {
-        return '<circle cx="' + x + '" cy="' + y + '" r="8.5" fill="rgba(214,48,38,.20)" stroke="' + red + '" stroke-width="3"/>';
-      }
-      function arrow(x1, y1, x2, y2, color, dashed) {
-        return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + color +
-          '" stroke-width="4" stroke-linecap="round"' + (dashed ? ' stroke-dasharray="6 4"' : "") +
-          ' marker-end="url(#arr-' + (color === green ? "g" : "r") + "-" + type + ')"/>';
-      }
-      function jump(x1, y1, cx, cy, x2, y2, color) {
+      function jump(x1, y1, cx, cy, x2, y2) {
         return '<path d="M' + x1 + " " + y1 + " Q" + cx + " " + cy + " " + x2 + " " + y2 +
-          '" fill="none" stroke="' + color + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 4"' +
-          ' marker-end="url(#arr-' + (color === green ? "g" : "r") + "-" + type + ')"/>';
-      }
-      function badge2(x, y) {
-        return '<circle cx="' + x + '" cy="' + y + '" r="8" fill="' + red + '" stroke="#ffffff" stroke-width="2"/>' +
-          '<text x="' + x + '" y="' + (y + 0.5) + '" text-anchor="middle" dominant-baseline="central" ' +
-          'font-size="11" font-weight="900" fill="#ffffff">2</text>';
+          '" fill="none" stroke="' + green + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 4"' +
+          ' marker-end="url(#arr-g-' + type + ')"/>';
       }
       var marks = "";
       if (type === "pawn") {
-        marks = dot(45, 15, green) + arrow(45, 59, 45, 66, red, false) + ring(45, 75);
+        marks = dot(45, 15);
       } else if (type === "knight") {
-        marks =
-          jump(37, 37, 18, 20, 15, 5, green) + jump(53, 37, 72, 20, 75, 5, green) +
-          jump(37, 53, 18, 70, 15, 85, red) + jump(53, 53, 72, 70, 75, 85, red);
+        marks = jump(37, 37, 18, 20, 15, 5) + jump(53, 37, 72, 20, 75, 5);
       } else if (type === "bishop") {
         marks =
-          arrow(37, 37, 5, 5, green, false) + arrow(53, 37, 85, 5, green, false) +
-          arrow(37, 53, 5, 85, green, false) + arrow(53, 53, 85, 85, green, false) +
-          arrow(34, 50, 13, 71, red, false) + arrow(56, 50, 77, 71, red, false) +
-          badge2(15, 75) + badge2(75, 75);
+          arrow(37, 37, 5, 5) + arrow(53, 37, 85, 5) +
+          arrow(37, 53, 5, 85) + arrow(53, 53, 85, 85);
       } else if (type === "rook") {
         marks =
-          arrow(45, 36, 45, 5, green, false) + arrow(45, 54, 45, 85, green, false) +
-          arrow(36, 45, 5, 45, green, false) + arrow(54, 45, 85, 45, green, false) +
-          arrow(54, 56, 54, 71, red, false) + badge2(61, 75) +
-          arrow(35, 54, 19, 54, red, true) + badge2(15, 62) +
-          arrow(55, 54, 71, 54, red, true) + badge2(75, 62);
+          arrow(45, 36, 45, 5) + arrow(45, 54, 45, 85) +
+          arrow(36, 45, 5, 45) + arrow(54, 45, 85, 45);
       } else if (type === "gold") {
         marks =
-          dot(15, 15, green) + dot(45, 15, green) + dot(75, 15, green) +
-          dot(15, 45, green) + dot(75, 45, green) + dot(45, 75, green) +
-          ring(15, 45) + ring(75, 45) + ring(15, 75) + ring(45, 75) + ring(75, 75);
+          dot(15, 15) + dot(45, 15) + dot(75, 15) +
+          dot(15, 45) + dot(75, 45) + dot(45, 75);
       } else if (type === "silver") {
         marks =
-          dot(15, 15, green) + dot(45, 15, green) + dot(75, 15, green) +
-          dot(15, 75, green) + dot(75, 75, green) +
-          ring(15, 75) + ring(45, 75) + ring(75, 75);
+          dot(15, 15) + dot(45, 15) + dot(75, 15) +
+          dot(15, 75) + dot(75, 75);
       }
       return '<svg viewBox="0 0 90 90" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;display:block">' +
-        "<defs>" + marker("arr-g-" + type, green) + marker("arr-r-" + type, red) + "</defs>" +
+        '<defs><marker id="arr-g-' + type + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" ' +
+        'markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="' + green + '"/></marker></defs>' +
         cells + marks + "</svg>";
     }
     function buildPieceTypes() {
+      /* Own movement only; notes keep non-movement warnings (bonus gold,
+         boss durability) without describing how enemies move. */
       var rows = [
         { type: "pawn",
-          own: "前に1歩だけ進む。取るのも前へ1歩。",
-          enemy: "まっすぐ前に1歩（列は変えない）。下の列に届いただけでは耐久値は減らず、盤面の下へ抜けると1減少。" },
+          own: "前に1歩だけ進む。取るのも前へ1歩。" },
         { type: "knight",
-          own: "前に2つ・横に1つ跳ぶ。駒を飛び越えられるけど、後ろへは戻れない。",
-          enemy: "前に2つ・横に1つ跳んで、中央列に近づく方へ進む。盤面の下へ跳び越えると耐久値が1減少。" },
+          own: "前に2つ・横に1つ跳ぶ。駒を飛び越えられるけど、後ろへは戻れない。" },
         { type: "bishop",
-          own: "斜めに何マスでも進める。",
-          enemy: "斜め前に最大2マス、中央列に近づく方へ飛んでくる。途中の駒は飛び越えず、あなたの駒がいれば取ってそこで止まる。" },
+          own: "斜めに何マスでも進める。" },
         { type: "rook",
           own: "縦・横に何マスでも進める。",
-          enemy: "前に最大2マス。前がふさがれているときは横に最大2マス、中央列へ寄る（赤い破線）。途中の駒は飛び越えない。ボス飛車は上級最終waveとエンドレスのボスwaveで、waveの真ん中あたりに3手前から予告されて来る。縦横に何マスでも進み、通すと耐久値が2減少。耐久は3あって、攻撃が当たるたび1減る（残りは駒の上に表示）。倒すまでは攻撃した駒は元のマスに留まるけど、攻撃でも連続が発生するから、違う駒3枚の連撃で1ターンで倒せる。倒せば飛車が手持ちに加わる。" },
+          note: "ボス飛車は上級最終waveとエンドレスのボスwaveで、waveの真ん中あたりに3手前から予告されて来る。通すと耐久値が2減少。耐久は3あって、攻撃が当たるたび1減る（残りは駒の上に表示）。倒すまでは攻撃した駒は元のマスに留まるけど、攻撃でも連続が発生するから、違う駒3枚の連撃で1ターンで倒せる。倒せば飛車が手持ちに加わる。" },
         { type: "gold",
           own: "前・斜め前・横・後ろの6方向に1歩。斜め後ろへは動けない。横と後ろに動ける守りの要。",
-          enemy: "ボーナス敵として中級・上級・エンドレスで2waveごと（wave2・4・6…）の最後に来る。敵の金将は金色で、前・斜め前・横のいずれかへ1歩進むけど、防衛ラインを越えても耐久値は減らない。取れば白い金将として手持ちに加わる。" },
+          note: "ボーナス敵として中級・上級・エンドレスで2waveごと（wave2・4・6…）の最後に来る。敵の金将は金色で、防衛ラインを越えても耐久値は減らない。取れば白い金将として手持ちに加わる。" },
         { type: "silver",
           own: "前・斜め前・斜め後ろの5方向に1歩。横と真後ろへは動けない。斜め後ろへ下がれるので、守りの位置調整に使える。",
-          enemy: "中級の最終wave（wave5）のボスとして、waveの真ん中あたりに3手前から予告されて来る。銀色で大きめの駒。前・斜め前に1歩ずつ進み、次手は赤い矢印で予告される。通すと耐久値が1減少。耐久は3あって、攻撃が当たるたび1減る（残りは駒の上に表示）。倒すまでは攻撃した駒は元のマスに留まるけど、攻撃でも連続が発生するから、違う駒3枚の連撃で1ターンで倒せる。倒せば銀将が手持ちに加わる。" },
+          note: "中級の最終wave（wave5）のボスとして、waveの真ん中あたりに3手前から予告されて来る。銀色で大きめの駒。通すと耐久値が1減少。耐久は3あって、攻撃が当たるたび1減る（残りは駒の上に表示）。倒すまでは攻撃した駒は元のマスに留まるけど、攻撃でも連続が発生するから、違う駒3枚の連撃で1ターンで倒せる。倒せば銀将が手持ちに加わる。" },
       ];
       $("piece-rows").innerHTML = rows.map(function (row) {
         return '<div class="piece-row">' +
           '<div class="mini-board" role="img" aria-label="' + PIECE_NAMES[row.type] +
-            "の動き。自分は" + row.own + "敵は" + row.enemy + '">' +
+            "の動き。自分は" + row.own + (row.note ? "注意：" + row.note : "") + '">' +
             miniBoardSVG(row.type) +
             '<span class="mini-piece">' + pieceTileSVG("white", row.type, false) + "</span>" +
           "</div>" +
           '<div class="piece-text"><h3>' + PIECE_NAMES[row.type] + "</h3>" +
             '<p><span class="tag-own">自分</span>：' + row.own + "</p>" +
-            '<p><span class="tag-enemy">敵</span>：' + row.enemy + "</p>" +
+            (row.note ? '<p><span class="tag-enemy">敵</span>：' + row.note + "</p>" : "") +
           "</div></div>";
       }).join("");
     }
